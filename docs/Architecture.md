@@ -1,0 +1,120 @@
+# Architecture
+
+## System
+
+```mermaid
+flowchart LR
+  Web[React] -->|HTTPS| API[NestJS replicas]
+  Web <-->|Socket.IO| API
+  API -->|Prisma| PG[(PostgreSQL)]
+  PG -->|Committed outbox| Relay
+  Relay -->|XADD| R[(Redis)]
+  R -->|Streams and BullMQ| Workers
+  Workers -->|Domain transactions| PG
+  Workers -->|Lua projections| R
+  R <-->|Rank reads and room adapter| API
+  Providers[Lichess and judge] <--> API
+```
+
+Run a modular monolith with workers in the API service. NestJS and TypeScript compile to CommonJS for server modules. React functional components and Vite use ESM for the web. Prisma manages PostgreSQL transactions and migrations, with parameterized `$queryRaw` for complex ranks and history. Zod validates injected configuration and nestjs-zod validates DTOs. Argon2id protects passwords and @nestjs/jwt signs access tokens. Swagger exposes OpenAPI contracts.
+
+One module owns a shared ioredis command client per process and duplicates connections for subscriptions and blocking consumers. BullMQ schedules work. Socket.IO's Redis adapter distributes room events across replicas. Use sticky routing if polling is enabled. [BullMQ connections](https://docs.bullmq.io/guide/connections) · [Socket.IO adapter](https://socket.io/docs/v4/redis-adapter/)
+
+Pino provides redacted logs. Prometheus tracks latency, errors, projection lag and job failures. Health checks process liveness and readiness checks PostgreSQL and Redis. OpenTelemetry is optional. Compose runs postgres, redis, api and web. GitHub Actions checks changes and k6 measures load.
+
+## Lichess rating reference
+
+Checked 2026-12-18. Lila selects scalachess 18.1.1. Start at 1500, RD 500 and volatility 0.09 with tau 0.75. Clamp RD to 45–500. Upstream provisional means RD ≥ 110. The brief uses > 110. [Dependency](https://raw.githubusercontent.com/lichess-org/lila/master/project/Dependencies.scala) · [Model](https://raw.githubusercontent.com/lichess-org/scalachess/18.1.1/rating/src/main/scala/glicko/model.scala) · [Lila settings](https://raw.githubusercontent.com/lichess-org/lila/master/modules/rating/src/main/Glicko.scala)
+
+Store post-game RD and rating time. For each player preview effective RD as 173.7178 × √((RD / 173.7178)² + t × volatility²), then clamp. Use t = elapsed milliseconds × 0.21436 / 86400000, zero before the first game. Preview on reads without persisting drift. Apply one game from both previews with zero additional period growth. Use standard color advantage 11.782457 in expected scores. [Calculator](https://raw.githubusercontent.com/lichess-org/scalachess/18.1.1/rating/src/main/scala/glicko/impl/RatingCalculator.scala) · [Game update](https://raw.githubusercontent.com/lichess-org/lila/master/modules/round/src/main/PerfsUpdater.scala)
+
+Apply Lila's positive-delta factors from the reviewed raw source (1.010 for UltraBullet, Bullet and Blitz, 1.025 Rapid, 1.020 Classical), then limit change to ±700, floor rating at 400 and cap volatility at 0.1. Version these inputs with history because upstream factors change. Preserve full precision. [Regulator](https://raw.githubusercontent.com/lichess-org/lila/master/modules/rating/src/main/RatingRegulator.scala) · [Performance storage](https://github.com/lichess-org/lila/blob/master/modules/rating/src/main/Perf.scala)
+
+## Commands
+
+1. Manual ResultSource validates participants and normalizes colors, clock and finish time. Reject self-play. Insert a pending report with unique canonical pair and finish instant, evidence, expiry and outbox event. At P7 the OAuth adapter verifies linked identities and rated standard games, reserving provider IDs and reconciling manual matches before rating.
+2. Lock report, pair-day counter and both category rows in consistent ID order. Check actor, state, database time and cap under lock. A dispute routes to admin. Confirmation or admin approval uses server approval time for rating order. Commit status, counter, both ratings, two history rows and one ladder event together. Roll back on calculation failure. Retries return the recorded outcome.
+3. Lock contest, verify membership and problem, then timestamp the attempt with database time in [start, end). Append a sequenced pending attempt and outbox event. Deduplicate by actor and request ID.
+4. Manual VerdictSource checks assignment and expected revision. Append each decision with actor and time. P7 maps authenticated judge deliveries through this port with unique delivery IDs. Replay latest revisions in original submission order using the pure PRD scorer, including rejudges that remove an AC.
+5. Serialize freeze with contest writes. Replay events strictly before the cutoff for public totals and markers. Keep unresolved counts and add later attempts on publicly unsolved cells regardless of hidden verdicts. Enforce cutoff on reads and broadcasts even if jobs lag. End closes attempts. Once judging completes after end, manual or scheduled reveal publishes a complete final snapshot and locks verdicts. Retry a due reveal after outstanding decisions.
+
+## Prisma outline and ERD
+
+Use UUID IDs, UTC instants, foreign keys and database uniqueness on parenthesized keys. Keep immutable contest settings and rosters at start alongside the sequenced log for replay.
+
+```mermaid
+erDiagram
+  User ||--o{ Session : owns
+  Session ||--|{ RefreshToken : rotates
+  User ||--o{ Rating : joins
+  User ||--o{ Report : participates
+  Rating ||--o{ History : records
+  Report ||--o{ History : produces
+  User ||--o{ Contest : owns
+  Contest ||--o{ Assignment : authorizes
+  User ||--o{ Assignment : receives
+  Contest ||--o{ Team : admits
+  Team ||--|{ Member : includes
+  User ||--o{ Member : enters
+  Contest ||--o{ Problem : defines
+  Team ||--o{ Attempt : submits
+  Problem ||--o{ Attempt : receives
+  Attempt ||--o{ Verdict : revises
+```
+
+| Models | Fields and constraints |
+| --- | --- |
+| User, Session, RefreshToken | (normalizedEmail), handle, passwordHash, role, status. Session has user, expiry and revocation. Token has session, (digest), expiry and consumption time. |
+| Rating, History | (user, category), rating, RD, volatility, ratedAt, version. History stores (ratingId, reportId), before/after values, algorithm version and time. |
+| Report, PairDay | (lowUser, highUser, finishedAt), white, reporter, outcome, base, increment, evidence, status, expiry, resolution actor/reason, optional unique provider ID. Counter keyed by (pair, UTC date). |
+| Contest, Assignment | Owner, title, start, end, freeze, reveal, state, sequence, schedule version. (contest, user), permission. |
+| Team, Member, Problem | (contest, teamName), (contest, user) with team, (contest, label) with statement. Enforce same-contest references. |
+| Attempt, Verdict | Contest sequence and recordedAt on both. Attempt has team, problem, actor, request ID, link and note. Verdict has (attempt, revision), actor/source, decision and delivery ID. |
+| Outbox | (aggregate, version), event ID, schema version, kind, payload, createdAt, publishedAt. Retain event data for reconstruction. |
+
+## Delivery and recovery
+
+Relay committed outbox entries in aggregate order to the internal append-only Stream `zz:events`. Mark published after XADD. Consumer groups reclaim stalled deliveries and acknowledge after processing. Deduplicate event IDs, reject stale versions and replay gaps from PostgreSQL. Rebuild lost streams from retained entries. Reconcile delayed jobs at startup and periodically.
+
+- BullMQ schedules expiry at receipt + 24h, start, freeze, end, optional reveal and P8 round ticks. Key jobs by entity, action and schedule version. Under lock skip stale or completed work and catch up overdue transitions in order.
+- Use `zz:{ladder:category}` and `zz:{contest:id:audience}` prefixes with rank ZSET, row HASH and version keys. Ladder scores use full ratings. Contest members use equal scores and fixed-width lexical tuples of inverted solves, penalty, last solve and stable team ID. Compute shared ranks from the first three fields. Lua checks version, removes previous tuples and updates rows and ranks atomically. Rebuild into a fresh generation and swap only after catching up. Fall back to PostgreSQL on missing or stale data. Use maintained sets or SCAN.
+- Authenticate handshake and joins with access JWT or a short-lived public-only guest ticket. Server selects `ladder:category`, `contest:id:public` or staff-only `contest:id:live`. Recheck staff grants, disconnect expired or revoked sessions and allow subscription commands only. Emit audience-specific changes after projection. Give public updates independent versions so hidden verdicts produce no signal. Reconnects and gaps fetch authorized snapshots.
+
+## Planned tree
+
+Braces group sibling files. Each API feature owns its module, controller, DTOs and service where applicable.
+
+```text
+README.md
+docs/{prd,Architecture,rules,phases,design,memory}.md
+package.json, lockfile, tsconfig.base.json, docker-compose.yml, .gitignore
+.github/workflows/ci.yml
+load/{traffic,spectators}.js
+apps/api/
+  package.json, tsconfig.json, nest-cli.json, Dockerfile
+  prisma/schema.prisma, prisma/migrations/
+  src/
+    main.ts, app.module.ts
+    common/{config,prisma,redis,outbox,errors,logging,health,metrics}/
+    auth/{sessions,tokens,guards,throttle}/
+    users/, admin/{users,disputes}/
+    chess/{results,ladders,history,sources}/
+    chess/domain/{glicko,time-control}.ts
+    contests/{teams,problems,attempts,verdicts,sources}/
+    scoreboard/{projections,replay}/
+    scoreboard/domain/icpc.ts
+    realtime/{gateway,rooms,adapter}.ts
+    jobs/{expiry,lifecycle,relay,rounds}.ts
+    common/redis/{ladder,contest,swap}.lua
+    integrations/{lichess,judge}/
+    elimination/
+  test/{auth,chess,contests,realtime,recovery,integrations}.integration.spec.ts
+apps/web/
+  package.json, tsconfig.json, vite.config.ts, index.html, Dockerfile
+  src/{main,App}.tsx
+  src/shared/{api,socket,ui}/
+  src/styles/{tokens,global}.css
+  src/features/{auth,ladder,results,profile,contests,scoreboard,organizer,admin,elimination}/
+```
+
+Place unit specs beside pure modules and reusable component CSS beside its component. Add each folder in its owning phase.
