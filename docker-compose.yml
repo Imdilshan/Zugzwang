@@ -27,6 +27,7 @@ services:
       context: .
       target: api
     environment:
+      JWT_SECRET: ${JWT_SECRET:?Supply a random 32-byte hex JWT key}
       DATABASE_URL: postgresql://zugzwang:${POSTGRES_PASSWORD}@postgres:5432/zugzwang
       REDIS_URL: redis://redis:6379
     depends_on:
@@ -36,7 +37,7 @@ services:
         condition: service_healthy
     ports: ["127.0.0.1:3000:3000"]
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/users/me').then(r => process.exit(r.status === 401 ? 0 : 1))"]
       interval: 5s
       timeout: 3s
       retries: 12

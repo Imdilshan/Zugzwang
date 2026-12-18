@@ -20,5 +20,7 @@ jobs:
       - name: Start all four services
         run: |
           export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export JWT_SECRET="$(openssl rand -hex 32)"
           docker compose up --build --wait --wait-timeout 120
+          docker compose exec -T api npm run test:integration -w apps/api
           curl -fsS http://127.0.0.1:4173/ | grep -q Zugzwang

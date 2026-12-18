@@ -10,7 +10,7 @@ FROM base AS api
 COPY apps/api apps/api
 RUN npm run generate && npm run build -w apps/api
 USER node
-CMD ["node", "apps/api/dist/main.js"]
+CMD ["sh", "-c", "npm run migrate -w apps/api && exec node apps/api/dist/main.js"]
 
 FROM base AS web
 COPY --chown=node:node apps/web apps/web

@@ -7,3 +7,42 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Role {
+  PLAYER
+  ORGANIZER
+  ADMIN
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  handle       String    @unique
+  passwordHash String
+  role         Role      @default(PLAYER)
+  disabledAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  sessions     Session[]
+}
+
+model Session {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @db.Uuid
+  user      User           @relation(fields: [userId], references: [id])
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime       @db.Timestamptz(3)
+  revokedAt DateTime?      @db.Timestamptz(3)
+  tokens    RefreshToken[]
+
+  @@index([userId, revokedAt, expiresAt])
+}
+
+model RefreshToken {
+  digest     String    @id
+  sessionId  String    @db.Uuid
+  session    Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  consumedAt DateTime? @db.Timestamptz(3)
+
+  @@index([sessionId])
+}

@@ -10,15 +10,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-19 — P0 passed local Compose verification. PostgreSQL, Redis, API and web were healthy. The web served Zugzwang and the API returned the expected 404 at /. Removed the isolated test stack. Reviewed the original leaderboard ZIP as reference only.
 
+2026-12-19 — P1 accounts, sessions, RBAC, Zod DTOs, Redis throttling, errors, Pino request logging and Swagger implemented. Lint, typecheck, unit tests, builds, fresh Compose migration and HTTP integration tests passed, including concurrent refresh, reuse revocation, ownership, role checks, expiry and OpenAPI response schemas.
+
 ## In Progress
 
-Awaiting P1 confirmation. Hosted GitHub Actions execution remains unverified.
+Awaiting P2 confirmation. Hosted GitHub Actions execution remains unverified.
 
 ## Next
 
-Confirm P1 accounts, sessions and RBAC before implementation.
+Confirm P2 Glicko-2, time controls, manual reports, disputes, expiry, ladders, history and transactional outbox.
 
 ## Decisions Made
+
+- 2026-12-19 — P1 uses 15-minute JWTs, live database authorization and 30-day sessions for immediate revocation. Same-origin login and refresh require X-CSRF set to 1 and use a Secure HttpOnly refresh cookie. Serialize client refreshes to avoid triggering replay revocation.
 
 - 2026-12-19 — Include a suggested Git commit message after each phase at the user's request.
 
