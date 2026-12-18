@@ -8,6 +8,7 @@ import { AuthService } from './auth/auth.service'
 import { UsersController } from './users/users.controller'
 import { PrismaModule } from './common/prisma/prisma.module'
 import { ChessModule } from './chess/chess.module'
+import { ContestsModule } from './contests/contests.module'
 import { RedisModule } from './common/redis/redis.module'
 
 @Module({
@@ -15,6 +16,7 @@ import { RedisModule } from './common/redis/redis.module'
     ConfigModule,
     PrismaModule,
     ChessModule,
+    ContestsModule,
     RedisModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],

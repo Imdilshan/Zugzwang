@@ -14,15 +14,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-19 — P2 completed. Added category ladders, Glicko-2, manual reporting and disputes, daily pair limits, rating history, BullMQ expiry and transactional outbox records. Lint, typecheck, builds, five unit tests and both Docker integration suites passed. Verified simultaneous confirmations, forced transaction rollback, admin approval and voiding, cross-category cap and expiry.
 
+2026-12-19 — P3 implemented contest drafts, scheduling, staff, rosters, solo entry, sequenced attempts and verdict revisions, pure ICPC scoring and public/staff HTTP boards. Lint, typecheck, builds, eight unit tests and three Docker integration suites passed. Verified concurrent duplicate attempts, conflicting revisions, rejudging and frozen visibility after end.
+
 ## In Progress
 
-Awaiting P3 confirmation. Hosted GitHub Actions execution remains unverified.
+Awaiting P4 confirmation. Hosted GitHub Actions execution remains unverified.
 
 ## Next
 
-Confirm P3 ICPC scoring, contest setup, teams, submissions, manual verdicts and scoreboard.
+Confirm P4 rooms, Redis projections and Streams, lifecycle jobs, manual freeze and reveal controls, and replay.
 
 ## Decisions Made
+
+- 2026-12-19 — Restrict registration to scheduled contests before start and prevent staff from competing in the same contest. P3 derives active state and visibility from database time. P4 will persist scheduled transitions. Public reads use only pre-cutoff verdict revisions until finalization.
 
 - 2026-12-19 — Require both players to join the category before reporting. Enforce expiry at 24 hours using database time and sweep due rows every ten seconds through BullMQ for recovery after downtime. P4 owns outbox delivery.
 - 2026-12-19 — Keep phase summaries brief, omit code and include the suggested Git commit message.
