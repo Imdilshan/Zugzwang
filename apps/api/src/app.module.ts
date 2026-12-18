@@ -6,12 +6,15 @@ import { AccessGuard } from './auth/access.guard'
 import { AuthController } from './auth/auth.controller'
 import { AuthService } from './auth/auth.service'
 import { UsersController } from './users/users.controller'
-import { PrismaService } from './common/prisma/prisma.service'
+import { PrismaModule } from './common/prisma/prisma.module'
+import { ChessModule } from './chess/chess.module'
 import { RedisModule } from './common/redis/redis.module'
 
 @Module({
   imports: [
     ConfigModule,
+    PrismaModule,
+    ChessModule,
     RedisModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -24,6 +27,6 @@ import { RedisModule } from './common/redis/redis.module'
     }),
   ],
   controllers: [AuthController, UsersController],
-  providers: [PrismaService, AuthService, { provide: APP_GUARD, useClass: AccessGuard }],
+  providers: [AuthService, { provide: APP_GUARD, useClass: AccessGuard }],
 })
 export class AppModule {}

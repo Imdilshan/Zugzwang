@@ -1,6 +1,6 @@
 generator client {
-  provider = "prisma-client"
-  output = "../src/generated/prisma"
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
   moduleFormat = "cjs"
 }
 
@@ -23,6 +23,10 @@ model User {
   disabledAt   DateTime? @db.Timestamptz(3)
   createdAt    DateTime  @default(now()) @db.Timestamptz(3)
   sessions     Session[]
+  ratings      Rating[]
+  reports      Report[]  @relation("reporter")
+  opponents    Report[]  @relation("opponent")
+  decisions    Report[]  @relation("resolver")
 }
 
 model Session {
@@ -45,4 +49,109 @@ model RefreshToken {
   consumedAt DateTime? @db.Timestamptz(3)
 
   @@index([sessionId])
+}
+
+enum Category {
+  ULTRABULLET
+  BULLET
+  BLITZ
+  RAPID
+  CLASSICAL
+}
+
+enum ReportStatus {
+  PENDING
+  DISPUTED
+  CONFIRMED
+  VOID
+  EXPIRED
+}
+
+enum Outcome {
+  WIN
+  DRAW
+  LOSS
+}
+
+model Report {
+  id               String       @id @default(uuid()) @db.Uuid
+  reporterId       String       @db.Uuid
+  opponentId       String       @db.Uuid
+  reporter         User         @relation("reporter", fields: [reporterId], references: [id])
+  opponent         User         @relation("opponent", fields: [opponentId], references: [id])
+  reporterWhite    Boolean
+  outcome          Outcome
+  baseSeconds      Int
+  incrementSeconds Int
+  category         Category
+  finishedAt       DateTime     @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  expiresAt        DateTime     @default(dbgenerated("now() + interval '24 hours'")) @db.Timestamptz(3)
+  status           ReportStatus @default(PENDING)
+  pgn              String?
+  link             String?
+  sourceId         String?      @unique
+  dispute          String?
+  reason           String?
+  resolvedBy       String?      @db.Uuid
+  resolver         User?        @relation("resolver", fields: [resolvedBy], references: [id])
+  resolvedAt       DateTime?    @db.Timestamptz(3)
+  history          History[]
+
+  @@index([status, expiresAt])
+  @@index([opponentId, createdAt])
+  @@index([reporterId, createdAt])
+}
+
+model Rating {
+  userId     String    @db.Uuid
+  user       User      @relation(fields: [userId], references: [id])
+  category   Category
+  rating     Float     @default(1500)
+  rd         Float     @default(500)
+  volatility Float     @default(0.09)
+  ratedAt    DateTime? @db.Timestamptz(3)
+  version    Int       @default(0)
+  history    History[]
+
+  @@id([userId, category])
+  @@index([category, rating])
+}
+
+model History {
+  userId    String   @db.Uuid
+  category  Category
+  version   Int
+  player    Rating   @relation(fields: [userId, category], references: [userId, category])
+  reportId  String   @db.Uuid
+  report    Report   @relation(fields: [reportId], references: [id])
+  ratedAt   DateTime @db.Timestamptz(3)
+  before    Json
+  after     Json
+  algorithm String
+
+  @@id([userId, category, version])
+  @@unique([reportId, userId])
+}
+
+model PairDay {
+  pair  String
+  day   DateTime @db.Date
+  count Int
+
+  @@id([pair, day])
+}
+
+model Outbox {
+  id            String    @id @default(uuid()) @db.Uuid
+  aggregate     String
+  version       Int
+  schemaVersion Int       @default(1)
+  kind          String
+  payload       Json
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt   DateTime? @db.Timestamptz(3)
+
+  @@unique([aggregate, version])
+  @@index([publishedAt, createdAt])
 }

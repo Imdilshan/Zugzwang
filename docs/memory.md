@@ -12,15 +12,20 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-19 — P1 accounts, sessions, RBAC, Zod DTOs, Redis throttling, errors, Pino request logging and Swagger implemented. Lint, typecheck, unit tests, builds, fresh Compose migration and HTTP integration tests passed, including concurrent refresh, reuse revocation, ownership, role checks, expiry and OpenAPI response schemas.
 
+2026-12-19 — P2 completed. Added category ladders, Glicko-2, manual reporting and disputes, daily pair limits, rating history, BullMQ expiry and transactional outbox records. Lint, typecheck, builds, five unit tests and both Docker integration suites passed. Verified simultaneous confirmations, forced transaction rollback, admin approval and voiding, cross-category cap and expiry.
+
 ## In Progress
 
-Awaiting P2 confirmation. Hosted GitHub Actions execution remains unverified.
+Awaiting P3 confirmation. Hosted GitHub Actions execution remains unverified.
 
 ## Next
 
-Confirm P2 Glicko-2, time controls, manual reports, disputes, expiry, ladders, history and transactional outbox.
+Confirm P3 ICPC scoring, contest setup, teams, submissions, manual verdicts and scoreboard.
 
 ## Decisions Made
+
+- 2026-12-19 — Require both players to join the category before reporting. Enforce expiry at 24 hours using database time and sweep due rows every ten seconds through BullMQ for recovery after downtime. P4 owns outbox delivery.
+- 2026-12-19 — Keep phase summaries brief, omit code and include the suggested Git commit message.
 
 - 2026-12-19 — P1 uses 15-minute JWTs, live database authorization and 30-day sessions for immediate revocation. Same-origin login and refresh require X-CSRF set to 1 and use a Secure HttpOnly refresh cookie. Serialize client refreshes to avoid triggering replay revocation.
 
