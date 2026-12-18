@@ -1,0 +1,20 @@
+{
+  "name": "zugzwang",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "generate": "npm run generate -w apps/api",
+    "lint": "eslint apps",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w apps/api",
+    "build": "npm run build --workspaces"
+  },
+  "devDependencies": {
+    "eslint": "^10.17.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8"
+  }
+}

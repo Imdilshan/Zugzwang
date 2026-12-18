@@ -1,0 +1,27 @@
+{
+  "name": "@zugzwang/api",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "generate": "prisma generate",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "start": "node dist/main.js",
+    "test": "tsc && node --test dist/common/config/config.spec.js"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/platform-express": "^11",
+    "@prisma/client": "^7",
+    "@prisma/adapter-pg": "^7",
+    "ioredis": "^5",
+    "reflect-metadata": "^0.2",
+    "rxjs": "^7",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "prisma": "^7"
+  }
+}

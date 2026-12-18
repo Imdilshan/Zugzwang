@@ -20,7 +20,7 @@ Global roles are `PLAYER`, `ORGANIZER`, and `ADMIN`. Judge assignment is contest
 ## Chess ladders
 
 - Start each category at rating 1500, RD 500, and volatility 0.09. Use Glicko-2 with tau 0.75 and clamp RD to 45–500. Rate one verified game at a time with fractional inactivity at 0.21436 rating periods per day. See the pinned calculator and Lila behavior in [Architecture](Architecture.md#lichess-rating-reference).
-- Mark a rating provisional while effective RD is greater than 110 under the brief. Lichess includes RD exactly 110. The comparator is pending confirmation before P2. Display provisional players in Zugzwang ladders with a `?` and record each committed rating update for the category and graph. [Lichess rating model](https://raw.githubusercontent.com/lichess-org/scalachess/18.1.1/rating/src/main/scala/glicko/model.scala)
+- Mark a rating provisional when effective RD ≥ 110, including exactly 110. Display provisional players in Zugzwang ladders with a `?` and record each committed rating update for the category and graph. [Lichess rating model](https://raw.githubusercontent.com/lichess-org/scalachess/18.1.1/rating/src/main/scala/glicko/model.scala)
 - Calculate estimated seconds as base seconds plus 40 times increment seconds.
 
 | Category | Estimated seconds |
@@ -34,7 +34,7 @@ Global roles are `PLAYER`, `ORGANIZER`, and `ADMIN`. Judge assignment is contest
 [Lichess time-control FAQ](https://lichess.org/faq#time-controls)
 
 - Manual reports identify both players, colors, a win/draw/loss, game finish time, clock settings, and optional PGN or evidence link. Only the opponent can confirm or dispute a pending report. Void untouched reports 24 hours after receipt. Disputes enter an admin queue for approval of the reported result or voiding.
-- Confirmation or admin approval updates both category ratings and both histories exactly once in one transaction. Reject self-play and duplicate game identities. Draft cap is five rated games per unordered pair per UTC game day across categories. The cap applies at rating time, including dispute approvals.
+- Confirmation or admin approval updates both category ratings and both histories exactly once in one transaction. Reject self-play and duplicate game identities. The cap is five rated games per unordered pair per UTC game day across categories. The cap applies at rating time, including dispute approvals.
 - P7 links Lichess accounts via OAuth and imports eligible rated games through the Lichess API. Match both to linked participants, deduplicate on Lichess game ID, and apply the same rating transaction. Zugzwang owns its ratings and history.
 
 ## ICPC contests
@@ -52,4 +52,4 @@ Global roles are `PLAYER`, `ORGANIZER`, and `ADMIN`. Judge assignment is contest
 
 ## Success metrics
 
-Proposed P6 load target for a documented Docker Compose environment is 500 concurrent Socket.IO spectators and 100 HTTP requests per second for 10 minutes, with 90% reads and 10% authenticated writes. Include active ladder and contest traffic, a freeze, and a reveal. Target p95 HTTP latency below 250 ms for reads and 500 ms for writes, p95 commit-to-visible-update latency below 1 s, and unexpected HTTP failure rate below 1%. Require zero observed frozen-board leaks or double-applied results, and exact replay agreement at the tested checkpoints. Record workload, environment, and measured values in P6.
+The P6 load target for a documented Docker Compose environment is 500 concurrent Socket.IO spectators and 100 HTTP requests per second for 10 minutes, with 90% reads and 10% authenticated writes. Include active ladder and contest traffic, a freeze, and a reveal. Target p95 HTTP latency below 250 ms for reads and 500 ms for writes, p95 commit-to-visible-update latency below 1 s, and unexpected HTTP failure rate below 1%. Require zero observed frozen-board leaks or double-applied results, and exact replay agreement at the tested checkpoints. Record workload, environment, and measured values in P6.

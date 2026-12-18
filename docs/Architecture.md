@@ -24,7 +24,7 @@ Pino provides redacted logs. Prometheus tracks latency, errors, projection lag a
 
 ## Lichess rating reference
 
-Checked 2026-12-18. Lila selects scalachess 18.1.1. Start at 1500, RD 500 and volatility 0.09 with tau 0.75. Clamp RD to 45–500. Upstream provisional means RD ≥ 110. The brief uses > 110. [Dependency](https://raw.githubusercontent.com/lichess-org/lila/master/project/Dependencies.scala) · [Model](https://raw.githubusercontent.com/lichess-org/scalachess/18.1.1/rating/src/main/scala/glicko/model.scala) · [Lila settings](https://raw.githubusercontent.com/lichess-org/lila/master/modules/rating/src/main/Glicko.scala)
+Checked 2026-12-18. Lila selects scalachess 18.1.1. Start at 1500, RD 500 and volatility 0.09 with tau 0.75. Clamp RD to 45–500. A rating is provisional when effective RD ≥ 110, matching Lichess. [Dependency](https://raw.githubusercontent.com/lichess-org/lila/master/project/Dependencies.scala) · [Model](https://raw.githubusercontent.com/lichess-org/scalachess/18.1.1/rating/src/main/scala/glicko/model.scala) · [Lila settings](https://raw.githubusercontent.com/lichess-org/lila/master/modules/rating/src/main/Glicko.scala)
 
 Store post-game RD and rating time. For each player preview effective RD as 173.7178 × √((RD / 173.7178)² + t × volatility²), then clamp. Use t = elapsed milliseconds × 0.21436 / 86400000, zero before the first game. Preview on reads without persisting drift. Apply one game from both previews with zero additional period growth. Use standard color advantage 11.782457 in expected scores. [Calculator](https://raw.githubusercontent.com/lichess-org/scalachess/18.1.1/rating/src/main/scala/glicko/impl/RatingCalculator.scala) · [Game update](https://raw.githubusercontent.com/lichess-org/lila/master/modules/round/src/main/PerfsUpdater.scala)
 
@@ -87,11 +87,12 @@ Braces group sibling files. Each API feature owns its module, controller, DTOs a
 ```text
 README.md
 docs/{prd,Architecture,rules,phases,design,memory}.md
-package.json, lockfile, tsconfig.base.json, docker-compose.yml, .gitignore
+package.json, package-lock.json, tsconfig.base.json, eslint.config.mjs
+Dockerfile, docker-compose.yml, .dockerignore, .gitignore
 .github/workflows/ci.yml
 load/{traffic,spectators}.js
 apps/api/
-  package.json, tsconfig.json, nest-cli.json, Dockerfile
+  package.json, tsconfig.json
   prisma/schema.prisma, prisma/migrations/
   src/
     main.ts, app.module.ts
@@ -110,7 +111,7 @@ apps/api/
     elimination/
   test/{auth,chess,contests,realtime,recovery,integrations}.integration.spec.ts
 apps/web/
-  package.json, tsconfig.json, vite.config.ts, index.html, Dockerfile
+  package.json, tsconfig.json, index.html
   src/{main,App}.tsx
   src/shared/{api,socket,ui}/
   src/styles/{tokens,global}.css
