@@ -57,7 +57,7 @@ export class ContestStore {
         if (!contest) throw new NotFoundException()
         const [{ now }] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`
         return operation({ tx, contest, now })
-      })
+      }, { maxWait: 10000, timeout: 10000 })
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         conflict('An entry with these details already exists.')

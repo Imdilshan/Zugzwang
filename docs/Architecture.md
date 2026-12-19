@@ -102,7 +102,7 @@ docs/{prd,Architecture,rules,phases,design,memory}.md
 package.json, package-lock.json, tsconfig.base.json, eslint.config.mjs
 Dockerfile, docker-compose.yml, .dockerignore, .gitignore
 .github/workflows/ci.yml
-load/{traffic,spectators}.js
+load/{http.js,observe.mjs,run.sh,compose.yml}
 apps/api/
   package.json, tsconfig.json
   prisma/schema.prisma, prisma/migrations/
@@ -131,3 +131,12 @@ apps/web/
 ```
 
 Place unit specs beside pure modules and reusable component CSS beside its component. Add each folder in its owning phase.
+
+
+## P6 operational behavior
+
+- Liveness is independent of stores. Readiness shares one in-flight database and Redis probe across callers, returns 503 after 1,500 ms, and includes no infrastructure details.
+- Metrics require an active admin session. Scrape each instance separately with a bearer token. Request counters use HTTP status only. Histograms report duration and outbox creation to completed projection in seconds. A replay of old events increases the projection histogram. The [load test](load-test.md) separately measures commit to subscriber visibility.
+- Redis fixed windows last 60,000 ms from the first request. Authentication allows 60 requests per source IP and 10 per normalized email. Outside auth, authenticated writes allow 120 per account or 1,200 for an organizer judging at contest speed. Report submissions have a further 20 per account limit. Invalid submissions count. Socket subscription attempts allow 60 per connection per minute, including invalid requests. The existing 20-room cap applies independently. These are initial operational limits. The local web proxy shares its source IP across users.
+- Public reads obtain a database version before consulting Redis. The public contest version includes database-time visibility and ordered problem labels. Concurrent public cache misses share a single in-flight read for the same version. Staff reads always perform their own permission checks. A repeatable-read fallback recomputes current standings using the latest eligible revision per attempt. Contest writes allow up to ten seconds for transaction acquisition and ten seconds in the transaction. Expected revisions still reject concurrent stale writes.
+- Rating deletion, handle changes and account disable or re-enable trigger an outbox event in PostgreSQL using the same advisory lock as normal ladder writes. A stale Redis generation cannot satisfy a newer database version. Normal joins and rating changes keep producing application events.

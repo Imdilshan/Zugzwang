@@ -2,6 +2,7 @@ import { Injectable, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/com
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { Category, Outbox } from '../generated/prisma/client'
+import { jobFailure, projected } from '../common/metrics'
 import { log } from '../common/http'
 import { Ranks } from '../common/redis/ranks'
 import { PrismaService } from '../common/prisma/prisma.service'
@@ -27,7 +28,7 @@ const append = `
   redis.call('HSET', KEYS[2], ARGV[1], ARGV[2])
   return 1
 `
-const envelope = z.object({ aggregate: z.string(), kind: z.string(), id: z.uuid(), version: z.int() })
+const envelope = z.object({ createdAt: z.iso.datetime(), aggregate: z.string(), kind: z.string(), id: z.uuid(), version: z.int() })
 type Entries = [string, string[]][]
 
 @Injectable()
@@ -101,15 +102,18 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async consume(entries: Entries) {
+    const timestamps: string[] = []
     const aggregates = new Set<string>()
     for (const [, fields] of entries) {
       const event = envelope.parse(JSON.parse(fields[1]))
+      timestamps.push(event.createdAt)
       aggregates.add(event.aggregate)
       if (event.kind === 'contest.scheduled' || event.kind === 'contest.verdict') {
         await this.clock.schedule(event.aggregate.split(':')[1])
       }
     }
     for (const aggregate of aggregates) await this.project(aggregate)
+    timestamps.forEach(projected)
     if (entries.length) await this.redis.client.xack(stream, group, ...entries.map(([id]) => id))
   }
 
@@ -141,6 +145,7 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
         await this.repair()
       }
     } catch (error) {
+      jobFailure('delivery')
       log.error({ type: (error as Error).name }, 'Event delivery failed, retrying')
     } finally {
       if (!this.stopped) this.timer = setTimeout(() => void this.tick(), 250)

@@ -1,3 +1,4 @@
+import { Operations } from './common/operations'
 import { Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { JwtModule } from '@nestjs/jwt'
@@ -30,7 +31,7 @@ import { Delivery } from './jobs/delivery'
       }),
     }),
   ],
-  controllers: [AuthController, UsersController, Tickets],
+  controllers: [Operations, AuthController, UsersController, Tickets],
   providers: [AuthService, AccessGuard, Rooms, Delivery, { provide: APP_GUARD, useExisting: AccessGuard }],
 })
 export class AppModule {}

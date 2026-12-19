@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import type { Contest } from '../generated/prisma/client'
 import { ContestStore, metadata, staff } from '../contests/context'
 import { fingerprint, Ranks } from '../common/redis/ranks'
 import { standings } from './domain/icpc'
@@ -14,7 +15,30 @@ export class ScoreboardService {
     return this.store.read(id, context => staff(context, actor))
   }
 
+  private readonly pending = new Map<string, ReturnType<ScoreboardService['load']>>()
+
   async board(id: string, actor?: string) {
+    if (!actor) {
+      // Keep database connections free while waiting for Redis. The database clock
+      // and version must be sampled together before sharing any public response.
+      const [row] = await this.store.db.$queryRaw<(Contest & { now: Date, labels: string[] })[]>`
+        SELECT c.*, clock_timestamp() AS now,
+          ARRAY(SELECT label FROM "Problem" WHERE "contestId" = c.id ORDER BY label) AS labels
+        FROM "Contest" c WHERE c.id = ${id}::uuid`
+      if (!row || row.state === 'DRAFT') throw new NotFoundException()
+      const info = metadata(row, row.now)
+      const frozen = Boolean(info.state !== 'FINALIZED' && row.freezeAt && row.now >= row.freezeAt)
+      const header = { ...info, frozen, labels: row.labels }
+      const stamp = fingerprint({ sequence: row.sequence, header })
+      const rows = await this.ranks.get<Row>(this.room(id, false), stamp)
+      if (rows) return { ...header, rows }
+      let result = this.pending.get(stamp)
+      if (!result) {
+        result = this.load(id, false, undefined, undefined, true).finally(() => this.pending.delete(stamp))
+        this.pending.set(stamp, result)
+      }
+      return (await result).board
+    }
     return (await this.load(id, Boolean(actor), actor)).board
   }
 
@@ -69,10 +93,19 @@ export class ScoreboardService {
       const runs = await tx.attempt.findMany({
         where, select: { teamId: true, label: true, sequence: true, recordedAt: true },
       })
-      const revisions = await tx.verdict.findMany({
-        where: { ...where, recordedAt: cutoff ? { lt: cutoff } : undefined },
-        select: { attemptSequence: true, revision: true, recordedAt: true, decision: true },
-      })
+      // Only the most recent visible revision per attempt can affect a snapshot.
+      const revisions = await tx.$queryRaw<Parameters<typeof standings>[4]>`
+        SELECT v."attemptSequence", v.revision, v."recordedAt", v.decision
+        FROM "Attempt" a
+        CROSS JOIN LATERAL (
+          SELECT "attemptSequence", revision, "recordedAt", decision
+          FROM "Verdict"
+          WHERE "contestId" = a."contestId" AND "attemptSequence" = a.sequence
+            AND sequence <= ${sequence}
+            AND "recordedAt" < COALESCE(${cutoff ?? null}::timestamptz, 'infinity'::timestamptz)
+          ORDER BY revision DESC LIMIT 1
+        ) v
+        WHERE a."contestId" = ${contestId}::uuid AND a.sequence <= ${sequence}`
       const rows = standings(contest.startAt, teams, labels, runs, revisions, cutoff)
       return { board: { ...header, rows }, sequence, stamp }
     })

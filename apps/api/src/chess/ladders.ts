@@ -26,11 +26,18 @@ export class Ladders {
 
   async snapshot(category: Category, skip = 0, take = 100, rebuild = false) {
     const room = 'ladder:' + category
-    const { rows, version } = await this.db.$transaction(async tx => {
+    const cachedPage = async () => {
+      if (rebuild) return null
+      const latest = await this.db.outbox.findFirst({
+        where: { aggregate: room }, orderBy: { version: 'desc' }, select: { version: true },
+      })
+      const version = latest?.version ?? 0
+      const rows = await this.ranks.get<Row>(room, String(version), skip, skip + take - 1)
+      return rows ? { rows, version } : null
+    }
+    const { rows, version } = await cachedPage() ?? await this.db.$transaction(async tx => {
       const latest = await tx.outbox.findFirst({ where: { aggregate: room }, orderBy: { version: 'desc' }, select: { version: true } })
       const version = latest?.version ?? 0
-      const cached = rebuild ? null : await this.ranks.get<Row>(room, String(version), skip, skip + take - 1)
-      if (cached) return { rows: cached, version }
       const rows = await tx.$queryRaw<Row[]>`
       SELECT r.*, u.handle, (rank() OVER (ORDER BY r.rating DESC))::int AS rank
       FROM "Rating" r JOIN "User" u ON u.id = r."userId"

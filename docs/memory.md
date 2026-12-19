@@ -20,15 +20,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-19 — P5 completed. Built React auth and sessions, chess ladders, reports, disputes, profile graphs and tables, contest entry, attempts, judging, replay, and separate staff and public standings. Added scoped API reads and same-origin Compose proxying. Lint, typecheck, builds, eight unit tests and four Docker integration suites passed. Chrome checks covered desktop and mobile layouts, keyboard navigation, registration, confirmation, admin resolution, contest scheduling, entry, judging, frozen public counts, reveal and offline recovery. Advanced the disposable contest end time for reveal. Removed the test stack.
 
+2026-12-19 — P6 completed. Added abuse limits, visibility invalidation, public cache improvements, health and readiness, protected Prometheus metrics, structured log filtering, README diagram and [benchmark results](load-test.md). The 10-minute run sustained 500 spectators and 60,001 HTTP requests with no failures or drops. Read/write p95 measured 7.30/15.25 ms and commit-to-visible p95 was 265 ms. Replay, duplicate confirmation and freeze checks passed. Redis restart retained 5,244 events. Fixed a synthetic error-message leak after the benchmark. Lint, typecheck, builds, eight unit tests and seven integration tests passed. Final Compose verification rebuilt the logger on the local benchmark API image and reused the P5 web image after a base download stalled. Removed test containers and volumes.
+
 ## In Progress
 
-Awaiting P6 confirmation. Hosted GitHub Actions execution remains unverified.
+Awaiting P7 confirmation. Hosted GitHub Actions execution remains unverified.
 
 ## Next
 
-Confirm P6 hardening, observability, k6 measurements and README diagram.
+Confirm P7 Lichess OAuth and rated game import plus external judge webhook verification.
 
 ## Decisions Made
+
+- 2026-12-19 — Keep readiness separate from liveness so a Redis outage removes an instance from rotation without forcing a restart. Restrict metrics to admins. Keep PostgreSQL commit tracking in the benchmark override only. See Architecture.md for initial operational limits.
 
 - 2026-12-19 — Keep bearer tokens in memory and serialize refresh rotation with browser locks. Use same-origin API and WebSocket paths for host-bound cookies. Resolve profile names from public ratings and expose only the caller’s contest entry and assignments.
 
@@ -54,6 +58,6 @@ Define elimination weights, rounding and cutoff ties before P8.
 
 ## Known Issues
 
-A cached ladder row survived direct integration fixture deletion until the next ladder update. Check cache invalidation during P6 recovery work. Compose still uses Vite preview for local verification.
+Compose still uses Vite preview for local verification.
 
 Manual evidence cannot reliably identify deliberately altered game timestamps. Lila regulator factors vary across snapshots. Pin the reviewed behavior in P2 fixtures.

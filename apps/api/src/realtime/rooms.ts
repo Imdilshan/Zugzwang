@@ -86,8 +86,15 @@ export class Rooms implements OnApplicationBootstrap, OnModuleDestroy {
   private connect(socket: Socket) {
     const expiry = setTimeout(() => socket.disconnect(true), socket.data.exp * 1000 - Date.now())
     socket.once('disconnect', () => clearTimeout(expiry))
+    let windowStart = Date.now()
+    let subscriptions = 0
     socket.on('subscribe', async (input, reply) => {
       if (typeof reply !== 'function') return
+      if (Date.now() - windowStart >= 60000) {
+        windowStart = Date.now()
+        subscriptions = 0
+      }
+      if (++subscriptions > 60) return reply({ error: 'RATE_LIMITED' })
       const parsed = subscription.safeParse(input)
       if (!parsed.success) return reply({ error: 'INVALID_INPUT' })
       const target = parsed.data

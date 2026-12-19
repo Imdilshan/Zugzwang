@@ -2,6 +2,7 @@ import { Injectable, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/com
 import { Queue, Worker } from 'bullmq'
 import type Redis from 'ioredis'
 import { RedisService } from '../common/redis/redis.module'
+import { jobFailure } from '../common/metrics'
 import { log } from '../common/http'
 import { ReportsService } from '../chess/results/reports.service'
 
@@ -23,7 +24,10 @@ export class Expiry implements OnApplicationBootstrap, OnModuleDestroy {
       }
     }, { connection: this.connection })
     this.worker.on('error', error => log.error({ type: error.name }, 'Expiry worker error'))
-    this.worker.on('failed', (job, error) => log.error({ job: job?.id, type: error.name }, 'Expiry job failed'))
+    this.worker.on('failed', (job, error) => {
+      jobFailure('expiry')
+      log.error({ job: job?.id, type: error.name }, 'Expiry job failed')
+    })
     this.queue.on('error', error => log.error({ type: error.name }, 'Expiry queue error'))
     await this.queue.upsertJobScheduler('due-reports', { every: 10000 }, {
       opts: { attempts: 3, backoff: { type: 'exponential', delay: 1000 }, removeOnComplete: 10, removeOnFail: 100 },

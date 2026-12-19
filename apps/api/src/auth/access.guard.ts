@@ -49,8 +49,17 @@ export class AccessGuard implements CanActivate {
     const bearer = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')
     if (!bearer) throw new UnauthorizedException()
     const { sub, sid, role } = await this.authenticate(bearer[1])
+    const route = req.route?.path
+    if (route && (/^\/contests(\/|$)/.test(route) || route.endsWith('/resolve') || route.endsWith('/disputes'))) {
+      const target = z.uuid().safeParse((req as Request & { params?: { id?: string } }).params?.id)
+      req.audit = { actor: sub, target: target.data }
+    }
     const roles = this.reflector.getAllAndOverride<Role[]>('roles', targets)
     if (roles && !roles.includes(role)) throw new ForbiddenException()
+    if (req.method !== 'GET' && !req.route?.path.startsWith('/auth/')) {
+      await this.limit('writes:' + sub, role === 'ORGANIZER' ? 1200 : 120)
+      if (req.route?.path === '/chess/reports') await this.limit('reports:' + sub, 20)
+    }
     req.userId = sub
     req.sessionId = sid
     return true

@@ -4,6 +4,7 @@ import type Redis from 'ioredis'
 import { z } from 'zod'
 import { PrismaService } from '../common/prisma/prisma.service'
 import { RedisService } from '../common/redis/redis.module'
+import { jobFailure } from '../common/metrics'
 import { log } from '../common/http'
 import { Lifecycle } from '../contests/lifecycle'
 
@@ -27,7 +28,10 @@ export class ContestClock implements OnApplicationBootstrap, OnModuleDestroy {
       const { id, version } = tick.parse(job.data)
       await this.lifecycle.advance(id, undefined, version)
     }, { connection: this.connection })
-    this.worker.on('failed', (job, error) => log.error({ job: job?.id, type: error.name }, 'Contest tick failed'))
+    this.worker.on('failed', (job, error) => {
+      jobFailure('contest')
+      log.error({ job: job?.id, type: error.name }, 'Contest tick failed')
+    })
     this.worker.on('error', error => log.error({ type: error.name }, 'Contest worker error'))
     this.queue.on('error', error => log.error({ type: error.name }, 'Contest queue error'))
     await this.reconcile()

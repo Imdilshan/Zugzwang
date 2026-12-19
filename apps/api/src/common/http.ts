@@ -1,16 +1,34 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException } from '@nestjs/common'
 import { randomUUID } from 'node:crypto'
 import { IncomingMessage, ServerResponse } from 'node:http'
+import { recordHttp } from './metrics'
 import pino from 'pino'
 
+const logFields = new Set([
+  'requestId', 'actor', 'target', 'outcome', 'method', 'route', 'status', 'durationMs', 'type', 'job', 'sessionId',
+])
+
 export const log = pino({
-  redact: ['password', 'passwordHash', 'accessToken', 'refreshToken', 'cookie', 'authorization'],
+  hooks: {
+    logMethod(args, write) {
+      // Pino can promote err.message to msg before path redaction runs.
+      const fields = args[0]
+      if (fields && typeof fields === 'object') {
+        args[0] = Object.fromEntries(Object.entries(fields).filter(([key, value]) =>
+          logFields.has(key) && (typeof value === 'string' || typeof value === 'number')))
+      }
+      write.apply(this, args)
+    },
+  },
+  redact: ['password', 'passwordHash', 'accessToken', 'refreshToken', 'token', 'cookie', 'authorization', 'body', 'headers', 'err', 'error']
+    .flatMap(key => [key, '*.' + key, '*.*.' + key]),
 })
 
 export type Request = IncomingMessage & {
   route?: { path: string }
   requestId: string
   ip: string
+  audit?: { actor: string, target?: string }
 }
 
 export function requestLog(req: Request, res: ServerResponse, next: () => void) {
@@ -18,13 +36,17 @@ export function requestLog(req: Request, res: ServerResponse, next: () => void) 
   req.requestId = randomUUID()
   res.setHeader('X-Request-Id', req.requestId)
   res.setHeader('Cache-Control', 'no-store')
-  res.once('finish', () => log.info({
-    requestId: req.requestId,
-    method: req.method,
-    route: req.route?.path ?? 'unmatched',
-    status: res.statusCode,
-    durationMs: Math.round(performance.now() - start),
-  }))
+  res.once('finish', () => {
+    recordHttp(res.statusCode, performance.now() - start)
+    log.info({
+      requestId: req.requestId,
+      ...req.audit,
+      method: req.method,
+      route: req.route?.path ?? 'unmatched',
+      status: res.statusCode,
+      durationMs: Math.round(performance.now() - start),
+    })
+  })
   next()
 }
 
@@ -41,6 +63,7 @@ const errors: Record<number, [string, string]> = {
   404: ['NOT_FOUND', 'Resource not found.'],
   413: ['TOO_LARGE', 'Request too large.'],
   429: ['RATE_LIMITED', 'Too many requests.'],
+  503: ['UNAVAILABLE', 'Service unavailable.'],
   500: ['INTERNAL_ERROR', 'Internal server error.'],
 }
 

@@ -20,6 +20,7 @@ async function bootstrap() {
     .build()
   const document = SwaggerModule.createDocument(app, options)
   SwaggerModule.setup('docs', app, cleanupOpenApiDoc(document))
+  app.getHttpServer().keepAliveTimeout = 30000
   await app.listen(app.get<Config>(CONFIG).PORT, '0.0.0.0')
 }
 
