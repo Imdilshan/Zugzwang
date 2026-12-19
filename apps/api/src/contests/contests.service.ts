@@ -31,6 +31,26 @@ export class ContestsService {
     return contests.map(contest => metadata(contest, now))
   }
 
+  async assigned(page: Page, userId: string) {
+    const contests = await this.store.db.contest.findMany({
+      ...page, where: { assignments: { some: { userId } } },
+      orderBy: [{ startAt: 'desc' }, { id: 'asc' }],
+    })
+    const now = new Date()
+    return contests.map(contest => metadata(contest, now))
+  }
+
+  entry(id: string, userId: string) {
+    return this.store.read(id, async ({ tx, contest }) => {
+      const where = { contestId_userId: { contestId: id, userId } }
+      const assignment = await tx.assignment.findUnique({ where })
+      const permission = contest.ownerId === userId ? 'OWNER' : assignment?.permission
+      if (!permission && contest.state === 'DRAFT') throw new NotFoundException()
+      const member = await tx.member.findUnique({ where, select: { team: { select: { name: true } } } })
+      return { permission, team: member?.team.name }
+    })
+  }
+
   details(id: string, actor?: string) {
     return this.store.read(id, async context => {
       const { tx, contest, now } = context

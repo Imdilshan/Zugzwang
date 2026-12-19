@@ -46,7 +46,9 @@ export class ReportsService {
   }
 
   list(where: Prisma.ReportWhereInput, skip: number, take: number) {
-    return this.db.report.findMany({ where, skip, take, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] })
+    return this.db.report.findMany({ where, skip, take,
+      include: { reporter: { select: { handle: true } }, opponent: { select: { handle: true } } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] })
   }
 
   async decide(id: string, actor: string, action: Action, reason?: string) {

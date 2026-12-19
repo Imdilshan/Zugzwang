@@ -57,6 +57,16 @@ export class ContestsController {
     return this.contests.list(page, req.userId)
   }
 
+  @Get('assigned')
+  assigned(@Req() req: AuthRequest, @Query() page: Page) {
+    return this.contests.assigned(page, req.userId)
+  }
+
+  @Get(':id/entry')
+  entry(@contestId id: string, @Req() req: AuthRequest) {
+    return this.contests.entry(id, req.userId)
+  }
+
   @Get(':id/setup')
   details(@contestId id: string, @Req() req: AuthRequest) {
     return this.contests.details(id, req.userId)

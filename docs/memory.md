@@ -18,15 +18,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-19 — P4 completed. Implemented authenticated Socket.IO rooms, audience-specific snapshot versions, Streams delivery, atomic Lua rank swaps, lifecycle jobs, manual freeze/reveal and staff replay. Lint, typecheck, builds, eight unit tests and four Docker integration suites passed. Two API processes verified cross-instance notifications, reconnect, revocation, freeze isolation, replay, duplicate transitions and delayed jobs. After isolated stream loss Redis recovered all ten retained outbox entries with zero pending.
 
+2026-12-19 — P5 completed. Built React auth and sessions, chess ladders, reports, disputes, profile graphs and tables, contest entry, attempts, judging, replay, and separate staff and public standings. Added scoped API reads and same-origin Compose proxying. Lint, typecheck, builds, eight unit tests and four Docker integration suites passed. Chrome checks covered desktop and mobile layouts, keyboard navigation, registration, confirmation, admin resolution, contest scheduling, entry, judging, frozen public counts, reveal and offline recovery. Advanced the disposable contest end time for reveal. Removed the test stack.
+
 ## In Progress
 
-Awaiting P5 confirmation. Hosted GitHub Actions execution remains unverified.
+Awaiting P6 confirmation. Hosted GitHub Actions execution remains unverified.
 
 ## Next
 
-Confirm P5 frontend including auth, ladder, reports, profile graph, contest list, attempts, scoreboard and staff panels.
+Confirm P6 hardening, observability, k6 measurements and README diagram.
 
 ## Decisions Made
+
+- 2026-12-19 — Keep bearer tokens in memory and serialize refresh rotation with browser locks. Use same-origin API and WebSocket paths for host-bound cookies. Resolve profile names from public ratings and expose only the caller’s contest entry and assignments.
 
 - 2026-12-19 — Use WebSocket transport and ten-minute spectator tickets. Socket changes carry opaque audience-specific versions. Clients resubscribe to retrieve authorized snapshots. See Architecture.md for the live API.
 
@@ -49,5 +53,7 @@ Confirm P5 frontend including auth, ladder, reports, profile graph, contest list
 Define elimination weights, rounding and cutoff ties before P8.
 
 ## Known Issues
+
+A cached ladder row survived direct integration fixture deletion until the next ladder update. Check cache invalidation during P6 recovery work. Compose still uses Vite preview for local verification.
 
 Manual evidence cannot reliably identify deliberately altered game timestamps. Lila regulator factors vary across snapshots. Pin the reviewed behavior in P2 fixtures.

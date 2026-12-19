@@ -60,6 +60,10 @@ test('contest roles, immutable attempts, competing judgments and freeze isolatio
   await request(root + '/scoreboard', null, undefined, 404)
   await request(root, owner, { ...setup, title: 'Final' }, 200, 'PUT')
   await request(root + '/staff', owner, { userId: judge.id, permission: 'JUDGE' })
+  await request(root + '/entry', alice, undefined, 404)
+  assert.deepEqual(await request(root + '/entry', judge), { permission: 'JUDGE' })
+  assert.equal((await request('/contests/assigned', judge))[0].id, contestId)
+  assert.deepEqual(await request('/contests/assigned', alice), [])
   await request(root + '/schedule', judge, {}, 403)
   await request(root + '/schedule', owner, {})
   assert.deepEqual((await request(root + '/overview')).problems, [])
@@ -67,6 +71,7 @@ test('contest roles, immutable attempts, competing judgments and freeze isolatio
   await request(root + '/join', alice, { name: 'Solo' })
   await request(root + '/teams', owner, { name: 'Duo', userIds: [bob.id, carol.id] })
   await request(root + '/join', carol, { name: 'Duplicate' }, 409)
+  assert.deepEqual(await request(root + '/entry', alice), { team: 'Solo' })
   const attempts = root + '/attempts'
   const submission = { label: 'A', requestId: randomUUID(), note: 'private evidence' }
   await request(attempts, alice, submission, 409)

@@ -51,6 +51,17 @@ export class Ladders {
     })) }
   }
 
+  async profile(userId: string) {
+    const ratings = await this.db.rating.findMany({
+      where: { userId, user: { disabledAt: null } },
+      include: { user: { select: { handle: true } } },
+    })
+    const now = new Date()
+    return ratings.map(row => ({
+      handle: row.user.handle, category: row.category, version: row.version, ...preview(row, now),
+    }))
+  }
+
   history(category: Category, userId: string, skip: number, take: number) {
     return this.db.$queryRaw`
       SELECT h.version, h."ratedAt", h.before, h.after, h.algorithm, h."reportId"

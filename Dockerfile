@@ -16,4 +16,4 @@ FROM base AS web
 COPY --chown=node:node apps/web apps/web
 RUN npm run build -w apps/web
 USER node
-CMD ["npm", "exec", "-w", "apps/web", "--", "vite", "preview", "--host", "0.0.0.0", "--strictPort"]
+CMD ["npm", "exec", "-w", "apps/web", "--", "vite", "preview", "--configLoader", "native", "--mode", "docker", "--host", "0.0.0.0", "--strictPort"]

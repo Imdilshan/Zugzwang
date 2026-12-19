@@ -34,6 +34,12 @@ export class LadderController {
   }
 
   @Public()
+  @Get('profiles/:userId/ratings')
+  profile(@Param('userId', ParseUUIDPipe) id: string) {
+    return this.ladders.profile(id)
+  }
+
+  @Public()
   @Get(':category/:userId/history')
   history(@categoryParam category: Category, @Param('userId', ParseUUIDPipe) id: string, @Query() page: Page) {
     return this.ladders.history(category, id, page.skip, page.take)
