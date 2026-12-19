@@ -1,31 +1,13 @@
-import { Inject, Injectable, Module, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
-import Redis from 'ioredis'
-import { CONFIG, Config, ConfigModule } from '../config/config'
+import { Module } from '@nestjs/common'
+import { ConfigModule } from '../config/config'
+import { Ranks } from './ranks'
+import { RedisService } from './redis.service'
 
-@Injectable()
-export class RedisService implements OnModuleInit, OnModuleDestroy {
-  readonly client: Redis
-
-  constructor(@Inject(CONFIG) config: Config) {
-    this.client = new Redis(config.REDIS_URL, {
-      lazyConnect: true,
-      maxRetriesPerRequest: 2,
-    })
-  }
-
-  async onModuleInit() {
-    await this.client.connect()
-    await this.client.ping()
-  }
-
-  onModuleDestroy() {
-    this.client.disconnect()
-  }
-}
+export { RedisService }
 
 @Module({
   imports: [ConfigModule],
-  providers: [RedisService],
-  exports: [RedisService],
+  providers: [RedisService, Ranks],
+  exports: [RedisService, Ranks],
 })
 export class RedisModule {}

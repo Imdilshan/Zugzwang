@@ -16,15 +16,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-19 — P3 implemented contest drafts, scheduling, staff, rosters, solo entry, sequenced attempts and verdict revisions, pure ICPC scoring and public/staff HTTP boards. Lint, typecheck, builds, eight unit tests and three Docker integration suites passed. Verified concurrent duplicate attempts, conflicting revisions, rejudging and frozen visibility after end.
 
+2026-12-19 — P4 completed. Implemented authenticated Socket.IO rooms, audience-specific snapshot versions, Streams delivery, atomic Lua rank swaps, lifecycle jobs, manual freeze/reveal and staff replay. Lint, typecheck, builds, eight unit tests and four Docker integration suites passed. Two API processes verified cross-instance notifications, reconnect, revocation, freeze isolation, replay, duplicate transitions and delayed jobs. After isolated stream loss Redis recovered all ten retained outbox entries with zero pending.
+
 ## In Progress
 
-Awaiting P4 confirmation. Hosted GitHub Actions execution remains unverified.
+Awaiting P5 confirmation. Hosted GitHub Actions execution remains unverified.
 
 ## Next
 
-Confirm P4 rooms, Redis projections and Streams, lifecycle jobs, manual freeze and reveal controls, and replay.
+Confirm P5 frontend including auth, ladder, reports, profile graph, contest list, attempts, scoreboard and staff panels.
 
 ## Decisions Made
+
+- 2026-12-19 — Use WebSocket transport and ten-minute spectator tickets. Socket changes carry opaque audience-specific versions. Clients resubscribe to retrieve authorized snapshots. See Architecture.md for the live API.
 
 - 2026-12-19 — Restrict registration to scheduled contests before start and prevent staff from competing in the same contest. P3 derives active state and visibility from database time. P4 will persist scheduled transitions. Public reads use only pre-cutoff verdict revisions until finalization.
 

@@ -5,6 +5,7 @@ import { ScoreboardService } from '../scoreboard/scoreboard.service'
 import { AttemptsService, ManualVerdict } from './attempts.service'
 import { Judgment, Page, Roster, Setup, Solo, Staff, Submission } from './contest.dto'
 import { ContestsService } from './contests.service'
+import { Lifecycle } from './lifecycle'
 
 const contestId = Param('id', ParseUUIDPipe)
 
@@ -37,6 +38,7 @@ export class PublicContestsController {
 @Controller('contests')
 export class ContestsController {
   constructor(
+    private lifecycle: Lifecycle,
     private contests: ContestsService,
     private attempts: AttemptsService,
     private manual: ManualVerdict,
@@ -105,5 +107,20 @@ export class ContestsController {
   @Get(':id/scoreboard/live')
   live(@contestId id: string, @Req() req: AuthRequest) {
     return this.boards.board(id, req.userId)
+  }
+
+  @Post(':id/freeze')
+  freeze(@contestId id: string, @Req() req: AuthRequest) {
+    return this.lifecycle.advance(id, { actor: req.userId, action: 'freeze' })
+  }
+
+  @Post(':id/reveal')
+  reveal(@contestId id: string, @Req() req: AuthRequest) {
+    return this.lifecycle.advance(id, { actor: req.userId, action: 'reveal' })
+  }
+
+  @Get(':id/replay')
+  replay(@contestId id: string, @Req() req: AuthRequest, @Query('sequence', new ParseIntPipe({ optional: true })) sequence?: number) {
+    return this.boards.replay(id, req.userId, sequence)
   }
 }

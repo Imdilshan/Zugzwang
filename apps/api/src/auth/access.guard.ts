@@ -48,7 +48,16 @@ export class AccessGuard implements CanActivate {
 
     const bearer = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')
     if (!bearer) throw new UnauthorizedException()
-    const payload = await this.jwt.verifyAsync(bearer[1]).catch((error: Error) => {
+    const { sub, sid, role } = await this.authenticate(bearer[1])
+    const roles = this.reflector.getAllAndOverride<Role[]>('roles', targets)
+    if (roles && !roles.includes(role)) throw new ForbiddenException()
+    req.userId = sub
+    req.sessionId = sid
+    return true
+  }
+
+  async authenticate(token: string) {
+    const payload = await this.jwt.verifyAsync(token).catch((error: Error) => {
       if (['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(error.name)) {
         throw new UnauthorizedException()
       }
@@ -62,10 +71,6 @@ export class AccessGuard implements CanActivate {
       select: { user: { select: { role: true } } },
     })
     if (!session) throw new UnauthorizedException()
-    const roles = this.reflector.getAllAndOverride<Role[]>('roles', targets)
-    if (roles && !roles.includes(session.user.role)) throw new ForbiddenException()
-    req.userId = sub
-    req.sessionId = sid
-    return true
+    return { sub, sid, exp: parsed.data.exp, role: session.user.role }
   }
 }

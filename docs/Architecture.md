@@ -82,6 +82,16 @@ Relay committed outbox entries in aggregate order to the internal append-only St
 - Use `zz:{ladder:category}` and `zz:{contest:id:audience}` prefixes with rank ZSET, row HASH and version keys. Ladder scores use full ratings. Contest members use equal scores and fixed-width lexical tuples of inverted solves, penalty, last solve and stable team ID. Compute shared ranks from the first three fields. Lua checks version, removes previous tuples and updates rows and ranks atomically. Rebuild into a fresh generation and swap only after catching up. Fall back to PostgreSQL on missing or stale data. Use maintained sets or SCAN.
 - Authenticate handshake and joins with access JWT or a short-lived public-only guest ticket. Server selects `ladder:category`, `contest:id:public` or staff-only `contest:id:live`. Recheck staff grants, disconnect expired or revoked sessions and allow subscription commands only. Emit audience-specific changes after projection. Give public updates independent versions so hidden verdicts produce no signal. Reconnects and gaps fetch authorized snapshots.
 
+## Live API
+
+Connect Socket.IO on the API origin using the WebSocket transport. Supply the access JWT in `auth.token` or obtain a ten-minute read-only token from `GET /realtime/ticket`. Reconnect with fresh credentials after expiry.
+
+Send `subscribe` with an acknowledgement callback. A ladder subscription takes `type=ladder` and `category`. A contest subscription takes `type=contest`, `id` and optional `live=true` for authorized staff. The acknowledgement contains room, version and snapshot or an error. Ladder snapshots include the first 100 rows. Use the paginated HTTP endpoint for other ranges.
+
+Listen for `changed` with room and version. Treat versions as opaque equality tokens. Request a fresh snapshot on a changed version or reconnect. Send `unsubscribe` with the room name when leaving. Contest fingerprints cover only the selected audience's visible snapshot. Hidden verdicts cannot change a frozen public fingerprint.
+
+Owners and assigned organizers use `POST /contests/:id/freeze` and `POST /contests/:id/reveal`. Reveal requires an ended contest with all attempts judged and finalizes the results. Staff can reconstruct live standings through an inclusive event sequence using `GET /contests/:id/replay?sequence=N`. Omitting the sequence replays through the latest committed event.
+
 ## Planned tree
 
 Braces group sibling files. Each API feature owns its module, controller, DTOs and service where applicable.

@@ -1,6 +1,7 @@
 import type { Prisma, Rating, Report } from '../../generated/prisma/client'
 import { DomainError } from '../../common/http'
 import { algorithm, preview, rateGame } from '../domain/glicko'
+import { ladderEvent } from '../ladder-event'
 
 export async function databaseTime(tx: Prisma.TransactionClient) {
   const [row] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp() AS at`
@@ -44,5 +45,6 @@ export async function applyRatings(tx: Prisma.TransactionClient, game: Report) {
     } })
     changes.push(change)
   }
+  await ladderEvent(tx, category, { reportId: game.id, changes })
   return { ratedAt, changes }
 }

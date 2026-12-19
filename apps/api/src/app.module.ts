@@ -10,6 +10,8 @@ import { PrismaModule } from './common/prisma/prisma.module'
 import { ChessModule } from './chess/chess.module'
 import { ContestsModule } from './contests/contests.module'
 import { RedisModule } from './common/redis/redis.module'
+import { Rooms, Tickets } from './realtime/rooms'
+import { Delivery } from './jobs/delivery'
 
 @Module({
   imports: [
@@ -28,7 +30,7 @@ import { RedisModule } from './common/redis/redis.module'
       }),
     }),
   ],
-  controllers: [AuthController, UsersController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: AccessGuard }],
+  controllers: [AuthController, UsersController, Tickets],
+  providers: [AuthService, AccessGuard, Rooms, Delivery, { provide: APP_GUARD, useExisting: AccessGuard }],
 })
 export class AppModule {}

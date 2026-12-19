@@ -19,6 +19,7 @@
     "@nestjs/swagger": "^11.4.8",
     "@prisma/adapter-pg": "^7",
     "@prisma/client": "^7",
+    "@socket.io/redis-adapter": "^8.3.0",
     "argon2": "^0.45.3",
     "bullmq": "^5.81.6",
     "ioredis": "^5",
@@ -26,6 +27,8 @@
     "pino": "^10.4.0",
     "reflect-metadata": "^0.2",
     "rxjs": "^7",
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4",
     "zod": "^4"
   },
   "devDependencies": {

@@ -2,25 +2,53 @@ import { Injectable } from '@nestjs/common'
 import { PrismaService } from '../common/prisma/prisma.service'
 import type { Category, Rating } from '../generated/prisma/client'
 import { preview } from './domain/glicko'
+import { Ranks } from '../common/redis/ranks'
+import { ladderEvent } from './ladder-event'
+
+type Row = Rating & { handle: string, rank: number }
 
 @Injectable()
 export class Ladders {
-  constructor(private db: PrismaService) {}
+  constructor(private db: PrismaService, private ranks: Ranks) {}
 
   async join(userId: string, category: Category) {
-    await this.db.rating.createMany({ data: [{ userId, category }], skipDuplicates: true })
+    await this.db.$transaction(async tx => {
+      const joined = await tx.rating.createMany({ data: [{ userId, category }], skipDuplicates: true })
+      if (joined.count) await ladderEvent(tx, category, { userId })
+    })
     const row = await this.db.rating.findUniqueOrThrow({ where: { userId_category: { userId, category } } })
     return { ...row, ...preview(row, new Date()) }
   }
 
   async board(category: Category, skip: number, take: number) {
-    const rows = await this.db.$queryRaw<(Rating & { handle: string, rank: number })[]>`
+    return (await this.snapshot(category, skip, take)).rows
+  }
+
+  async snapshot(category: Category, skip = 0, take = 100, rebuild = false) {
+    const room = 'ladder:' + category
+    const { rows, version } = await this.db.$transaction(async tx => {
+      const latest = await tx.outbox.findFirst({ where: { aggregate: room }, orderBy: { version: 'desc' }, select: { version: true } })
+      const version = latest?.version ?? 0
+      const cached = rebuild ? null : await this.ranks.get<Row>(room, String(version), skip, skip + take - 1)
+      if (cached) return { rows: cached, version }
+      const rows = await tx.$queryRaw<Row[]>`
       SELECT r.*, u.handle, (rank() OVER (ORDER BY r.rating DESC))::int AS rank
       FROM "Rating" r JOIN "User" u ON u.id = r."userId"
       WHERE category = ${category}::"Category" AND u."disabledAt" IS NULL
-      ORDER BY r.rating DESC, r."userId" OFFSET ${skip} LIMIT ${take}`
+      ORDER BY r.rating DESC, r."userId" OFFSET ${rebuild ? 0 : skip} LIMIT ${rebuild ? null : take}`
+      return { rows, version }
+    }, { isolationLevel: 'RepeatableRead' })
+    let applied = false
+    if (rebuild) {
+      applied = await this.ranks.replace(room, version, String(version), rows.map(row => ({
+        key: row.userId, score: -row.rating, row,
+      })))
+    }
     const now = new Date()
-    return rows.map(row => ({ ...row, ...preview(row, now) }))
+    const page = rebuild ? rows.slice(skip, skip + take) : rows
+    return { applied, version, rows: page.map(row => ({
+      ...row, ...preview({ ...row, ratedAt: row.ratedAt && new Date(row.ratedAt) }, now),
+    })) }
   }
 
   history(category: Category, userId: string, skip: number, take: number) {

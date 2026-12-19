@@ -11,5 +11,6 @@ import { ManualSource } from './results/source'
   imports: [PrismaModule, RedisModule],
   controllers: [LadderController, ReportsController],
   providers: [Ladders, ReportsService, ManualSource, Expiry],
+  exports: [Ladders],
 })
 export class ChessModule {}
