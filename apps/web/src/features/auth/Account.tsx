@@ -1,3 +1,4 @@
+import { Lichess } from '../chess/Lichess'
 import { api, date, forget, login, useData, type User } from '../../api'
 import { Form, Status } from '../../ui'
 
@@ -20,6 +21,7 @@ export function Account({user}:{user:User}) {
   return <section><h1>{user.handle}</h1><p>{user.email} · {user.role}</p><p>Player ID <code>{user.id}</code></p>
     <div className="row"><a href={'#profile/'+user.id+'/BLITZ'}>Rating history</a>
       <Form label="Log out" submit={async () => { await api('/auth/logout', {}); forget() }} /></div>
+    <Lichess/>
     <h2>Active sessions</h2>{!data ? <Status error={error}/> : data.map(s =>
       <div className="split" key={s.id}>Started {date(s.createdAt)} · expires {date(s.expiresAt)}
         <Form secondary label="Revoke" submit={async () => { await api('/auth/sessions/'+s.id, undefined,'DELETE'); location.reload() }}/></div>)}

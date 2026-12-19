@@ -1,6 +1,6 @@
 # Zugzwang
 
-Zugzwang runs rated chess ladders and ICPC-style contests. Players confirm results, organizers judge attempts, and spectators follow public standings. The public contest board hides verdicts during a freeze. Chess reports and judging are manual. Provider integrations and elimination rounds are future phases.
+Zugzwang runs rated chess ladders and ICPC-style contests. Players confirm results, organizers judge attempts, and spectators follow public standings. The public contest board hides verdicts during a freeze. Players can link Lichess and import rated games. Organizers can judge manually or connect an external judge. Elimination rounds are a future phase.
 
 ```mermaid
 flowchart LR
@@ -42,6 +42,10 @@ npm test
 npm run build
 docker compose exec -T api npm run test:integration -w apps/api
 ```
+
+## Providers
+
+[Link Lichess or configure a signed judge webhook](docs/providers.md). The default OAuth callback uses the local Compose web origin. Both manual workflows remain available.
 
 ## Operations
 

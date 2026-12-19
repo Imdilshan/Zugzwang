@@ -15,6 +15,7 @@ enum Role {
 }
 
 model User {
+  lichessId    String?      @unique
   id           String       @id @default(uuid()) @db.Uuid
   email        String       @unique
   handle       String       @unique
@@ -185,6 +186,7 @@ enum Decision {
 }
 
 model Contest {
+  judgeKey        String?
   id              String       @id @default(uuid()) @db.Uuid
   ownerId         String       @db.Uuid
   owner           User         @relation(fields: [ownerId], references: [id])

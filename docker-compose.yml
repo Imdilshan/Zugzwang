@@ -27,6 +27,7 @@ services:
       context: .
       target: api
     environment:
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:4173}
       JWT_SECRET: ${JWT_SECRET:?Supply a random 32-byte hex JWT key}
       DATABASE_URL: postgresql://zugzwang:${POSTGRES_PASSWORD}@postgres:5432/zugzwang
       REDIS_URL: redis://redis:6379

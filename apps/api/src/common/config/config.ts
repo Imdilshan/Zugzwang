@@ -5,6 +5,12 @@ const schema = z.object({
   JWT_SECRET: z.string().regex(/^[a-fA-F0-9]{64}$/),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/, hostname: /.+/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/, hostname: /.+/ }),
+  WEB_ORIGIN: z.string().refine(value => {
+    if (!URL.canParse(value)) return false
+    const url = new URL(value)
+    return url.origin === value && (url.protocol === 'https:' ||
+      (url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)))
+  }).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 })
 

@@ -48,6 +48,18 @@ export function Staff({contest:c,permission,version,reload,board}:{
     {manager && c.state!=='FINALIZED' && <section><h2>Organizer panel</h2>
       {action && <Form label={{schedule:'Schedule saved draft',freeze:'Freeze public board',reveal:'Reveal final standings'}[action]!}
         submit={async()=>{await api(path+action,{});reload()}}/>}
+      {permission==='OWNER' && <details><summary>External judge</summary>
+        <p>Contest ID <code>{c.id}</code></p>
+        <p>Post signed verdicts to <code>{location.origin}/api/contests/judge/webhook</code>. Replacing the public key immediately revokes the previous key.</p>
+        <Form reset label="Set judge key" submit={async f=>{
+          await api(path+'judge-key',f,'PUT')
+          return 'Public key saved'
+        }}><label>Ed25519 public key (base64url)<input name="publicKey" required pattern="[A-Za-z0-9_\-]{43}"/></label></Form>
+        <Form secondary label="Disable judge" submit={async()=>{
+          await api(path+'judge-key',{publicKey:null},'PUT')
+          return 'External judging disabled'
+        }}/>
+      </details>}
       {permission==='OWNER' && <details><summary>Assign staff</summary>
         <Form reset label="Assign" submit={async f=>{await api(path+'staff',f);return 'Staff assigned'}}>
           <label>Player ID<input name="userId" required/></label>

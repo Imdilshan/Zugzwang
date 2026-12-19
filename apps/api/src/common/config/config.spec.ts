@@ -18,3 +18,12 @@ test('rejects missing settings, wrong protocols and invalid ports safely', () =>
     assert.throws(() => parseConfig({ ...input, PORT }), /PORT/)
   }
 })
+
+test('OAuth callbacks require a canonical HTTPS origin or local development origin', () => {
+  for (const WEB_ORIGIN of ['http://localhost:4173', 'https://play.example.org']) {
+    assert.equal(parseConfig({...input, WEB_ORIGIN}).WEB_ORIGIN, WEB_ORIGIN)
+  }
+  for (const WEB_ORIGIN of ['invalid', 'http://insecure.example.org', 'https://play.example.org/redirect', 'https://user@example.org']) {
+    assert.throws(() => parseConfig({...input, WEB_ORIGIN}), {message:'Invalid configuration: WEB_ORIGIN'})
+  }
+})

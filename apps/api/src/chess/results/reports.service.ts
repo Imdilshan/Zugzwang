@@ -20,6 +20,63 @@ async function expire(tx: Prisma.TransactionClient, id: string, at: Date) {
   return record(tx, report, 2)
 }
 
+type Game = Awaited<ReturnType<typeof normalize>>
+
+function linkedGame(link?: string | null) {
+  if (!link || !URL.canParse(link)) return undefined
+  const url = new URL(link)
+  if (!['lichess.org', 'www.lichess.org'].includes(url.hostname)) return undefined
+  const match = /^\/(?:game\/export\/|embed\/)?([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:\/|$)/.exec(url.pathname)
+  return match && 'lichess:' + match[1]
+}
+
+function matches(report: Report, game: Game) {
+  const same = report.reporterId === game.reporterId
+  const outcome = same ? report.outcome : { WIN: 'LOSS', DRAW: 'DRAW', LOSS: 'WIN' }[report.outcome]
+  return (report.reporterWhite === game.reporterWhite) === same && game.outcome === outcome &&
+    game.baseSeconds === report.baseSeconds && game.incrementSeconds === report.incrementSeconds
+}
+
+async function reconcile(tx: Prisma.TransactionClient, game: Game) {
+  const pair = [game.reporterId, game.opponentId].sort()
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'games:' + pair.join(':')}))`
+  const evidence = game.sourceId ?? linkedGame(game.link)
+  const minute = Math.floor(game.finishedAt.getTime() / 60000) * 60000
+  const rows = await tx.$queryRaw<Report[]>`
+    SELECT * FROM "Report"
+    WHERE LEAST("reporterId","opponentId") = ${pair[0]}::uuid
+      AND GREATEST("reporterId","opponentId") = ${pair[1]}::uuid
+      AND (("finishedAt" >= ${new Date(minute)} AND "finishedAt" < ${new Date(minute + 60000)})
+        OR "sourceId" = ${evidence || null}
+        OR (${Boolean(evidence)} AND link IS NOT NULL AND position(${evidence?.slice(8) ?? ''} in link) > 0))
+    FOR UPDATE`
+  if (game.sourceId) {
+    const known = rows.find(row => row.sourceId === game.sourceId)
+    if (known) return known
+  }
+  const candidates = rows.filter(row => {
+    const linked = row.sourceId ?? linkedGame(row.link)
+    if (evidence && linked === evidence) return true
+    if (game.sourceId && row.sourceId) return false
+    return row.finishedAt.getTime() === game.finishedAt.getTime() ||
+      (Boolean(game.sourceId || row.sourceId) && Math.abs(row.finishedAt.getTime() - game.finishedAt.getTime()) < 60000 &&
+        (row.finishedAt.getTime() === minute || game.finishedAt.getTime() === minute))
+  })
+  if (!candidates.length) return
+  if (!game.sourceId) throw new DomainError(409, 'DUPLICATE_GAME', 'This game has already been reported.')
+  const [report] = candidates
+  const link = linkedGame(report.link)
+  if (candidates.length !== 1 || !matches(report, game) || (link && link !== game.sourceId) ||
+      !['PENDING', 'CONFIRMED'].includes(report.status)) {
+    throw new DomainError(409, 'MANUAL_CONFLICT', 'An existing report conflicts with this game.')
+  }
+  const data = { sourceId: game.sourceId, link: game.link }
+  if (report.status === 'CONFIRMED') return tx.report.update({ where: { id: report.id }, data })
+  const now = await databaseTime(tx)
+  if (report.expiresAt <= now) throw new DomainError(409, 'REPORT_EXPIRED', 'This report has expired.')
+  return tx.report.update({ where: { id: report.id }, data: { ...data, finishedAt: game.finishedAt } })
+}
+
 @Injectable()
 export class ReportsService {
   constructor(private db: PrismaService) {}
@@ -28,14 +85,22 @@ export class ReportsService {
     const game = await normalize(source, actor, input)
     try {
       return await this.db.$transaction(async tx => {
+        const previous = await reconcile(tx, game)
+        if (previous?.status === 'CONFIRMED') return previous
         const members = await tx.rating.count({ where: {
           category: game.category, userId: { in: [game.reporterId, game.opponentId] }, user: { disabledAt: null },
         } })
         if (members !== 2) throw new DomainError(409, 'JOIN_REQUIRED', 'Both players must join this ladder.')
         const createdAt = await databaseTime(tx)
         const expiresAt = new Date(createdAt.getTime() + 86_400_000)
-        const report = await tx.report.create({ data: { ...game, createdAt, expiresAt } })
-        return record(tx, report, 1)
+        const report = previous ?? await tx.report.create({ data: { ...game, createdAt, expiresAt } })
+        if (!previous) await record(tx, report, 1)
+        if (!game.sourceId) return report
+        const update = await applyRatings(tx, report)
+        const confirmed = await tx.report.update({
+          where: { id: report.id }, data: { status: 'CONFIRMED', resolvedAt: update.ratedAt },
+        })
+        return record(tx, confirmed, 2, update.changes)
       })
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

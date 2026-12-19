@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { restore, type User } from './api'
+import { completeLink } from './features/chess/Lichess'
 import { Account, Auth } from './features/auth/Account'
 import { Ladder, Profile, control } from './features/chess/Ladders'
 import { Games, Report } from './features/chess/Reports'
@@ -12,10 +13,18 @@ import './styles/app.css'
 function App() {
   const [route,go]=useState(location.hash.slice(1))
   const [user,set]=useState<User>()
+  const [linkError,linkFailed]=useState('')
   const [loading,wait]=useState(true)
   const [error,fail]=useState('')
   useEffect(()=>{
-    restore().then(set,e=>fail(e.message)).finally(()=>wait(false))
+    restore().then(async current=>{
+      set(current)
+      if(location.pathname==='/lichess/callback'){
+        try { await completeLink() }
+        catch(e) { linkFailed(e instanceof Error ? e.message : 'Could not link your account.') }
+        go('account')
+      }
+    },e=>fail(e.message)).finally(()=>wait(false))
     const navigate=()=>{go(location.hash.slice(1));window.scrollTo(0,0)}
     window.addEventListener('hashchange',navigate)
     return ()=>window.removeEventListener('hashchange',navigate)
@@ -40,7 +49,7 @@ function App() {
       }}/>
     }
     if(user){
-      if(page==='account') return <Account user={user}/>
+      if(page==='account') return <>{linkError && <p role="alert">{linkError}</p>}<Account user={user}/></>
       if(page==='report') return <Report category={category} opponent={handle}/>
       if(page==='games'||(page==='admin' && user.role==='ADMIN')) return <Games user={user} admin={page==='admin'}/>
       if(page==='new' && user.role==='ORGANIZER') return <Editor/>

@@ -1,3 +1,4 @@
+import { ExternalJudge, JudgeController } from './webhook'
 import { Module } from '@nestjs/common'
 import { RedisModule } from '../common/redis/redis.module'
 import { ContestClock } from '../jobs/contest-clock'
@@ -11,8 +12,8 @@ import { ContestsService } from './contests.service'
 
 @Module({
   imports: [PrismaModule, RedisModule],
-  controllers: [ContestsController, PublicContestsController],
-  providers: [ContestStore, ContestsService, AttemptsService, ManualVerdict, ScoreboardService, Lifecycle, ContestClock],
+  controllers: [JudgeController, ContestsController, PublicContestsController],
+  providers: [ExternalJudge, ContestStore, ContestsService, AttemptsService, ManualVerdict, ScoreboardService, Lifecycle, ContestClock],
   exports: [ScoreboardService, ContestClock],
 })
 export class ContestsModule {}

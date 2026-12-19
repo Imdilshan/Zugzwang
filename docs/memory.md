@@ -22,15 +22,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-19 — P6 completed. Added abuse limits, visibility invalidation, public cache improvements, health and readiness, protected Prometheus metrics, structured log filtering, README diagram and [benchmark results](load-test.md). The 10-minute run sustained 500 spectators and 60,001 HTTP requests with no failures or drops. Read/write p95 measured 7.30/15.25 ms and commit-to-visible p95 was 265 ms. Replay, duplicate confirmation and freeze checks passed. Redis restart retained 5,244 events. Fixed a synthetic error-message leak after the benchmark. Lint, typecheck, builds, eight unit tests and seven integration tests passed. Final Compose verification rebuilt the logger on the local benchmark API image and reused the P5 web image after a base download stalled. Removed test containers and volumes.
 
+2026-12-19 — P7 completed. Added Lichess PKCE linking, participant-verified game imports, manual overlap handling, signed Ed25519 verdict delivery, organizer key rotation and [provider documentation](providers.md). Verified the live public export of q7ZvsdUF and checked cancellation and URL cleanup in Chrome. OAuth exchange and identity lookup used test fixtures. Lint, typecheck, builds, nine unit tests and eight integration tests passed. Verified signature rejection, duplicate deliveries, rejudging, key rotation, replay, overlapping reports and atomic rating changes. Removed the isolated Compose project.
+
 ## In Progress
 
-Awaiting P7 confirmation. Hosted GitHub Actions execution remains unverified.
+Awaiting a decision on optional P8. Hosted GitHub Actions execution remains unverified.
 
 ## Next
 
-Confirm P7 Lichess OAuth and rated game import plus external judge webhook verification.
+Confirm P8 scoring, cut rules and tie handling before starting elimination rounds.
 
 ## Decisions Made
+
+- 2026-12-19 — Use a one-to-one Lichess link and explicit imports by game ID. No persistent provider token is needed for public exports. Use lastMoveAt for matching and pair limits. Since no judge vendor was specified, use per-contest Ed25519 public keys so signing secrets remain with the judge. Keep the original auth limit during integration tests by waiting for its window when needed.
 
 - 2026-12-19 — Keep readiness separate from liveness so a Redis outage removes an instance from rotation without forcing a restart. Restrict metrics to admins. Keep PostgreSQL commit tracking in the benchmark override only. See Architecture.md for initial operational limits.
 
@@ -57,6 +61,8 @@ Confirm P7 Lichess OAuth and rated game import plus external judge webhook verif
 Define elimination weights, rounding and cutoff ties before P8.
 
 ## Known Issues
+
+Live Lichess consent and token exchange with a personal account remain unverified. The external judge needs an adapter implementing the documented signed delivery contract.
 
 Compose still uses Vite preview for local verification.
 

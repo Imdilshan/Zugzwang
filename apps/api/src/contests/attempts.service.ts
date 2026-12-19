@@ -54,17 +54,28 @@ export class AttemptsService {
     })
   }
 
-  judge<T>(contestId: string, attemptSequence: number, actorId: string, source: VerdictSource<T>, input: T) {
+  judge<T>(contestId: string, attemptSequence: number, actorId: string, source: VerdictSource<T>, input: T, verifiedKey?: string) {
     return this.store.write(contestId, async context => {
       await staff(context, actorId)
       const { tx, contest, now } = context
+      const { expectedRevision, ...change } = source.normalize(input)
+      if (change.deliveryId) {
+        if (!verifiedKey || verifiedKey !== contest.judgeKey || actorId !== contest.ownerId) throw new ForbiddenException()
+        const existing = await tx.verdict.findUnique({ where: { deliveryId: change.deliveryId } })
+        if (existing) {
+          if (existing.contestId !== contestId || existing.attemptSequence !== attemptSequence ||
+              existing.revision !== expectedRevision + 1 || existing.decision !== change.decision) {
+            conflict('Delivery ID already used for another judgment.')
+          }
+          return existing
+        }
+      }
       if (contest.state === 'FINALIZED') conflict('Judging is closed.')
       const attempt = await tx.attempt.findUnique({
         where: { contestId_sequence: { contestId, sequence: attemptSequence } },
         include: { verdicts: { orderBy: { revision: 'desc' }, take: 1 } },
       })
       if (!attempt) throw new NotFoundException()
-      const { expectedRevision, ...change } = source.normalize(input)
       if ((attempt.verdicts[0]?.revision ?? 0) !== expectedRevision) conflict('Verdict revision changed.')
       const revision = expectedRevision + 1
       const sequence = await event(context, 'verdict', { attemptSequence, revision })
