@@ -28,15 +28,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-20 — P10 independent Glicko-2 league standings are live locally. Added interval-based eligibility, league history, versioned rank caching and private Socket.IO updates. Lint, type checks, builds, six unit tests and all eight integration tests passed. Covered two leagues, pre-join games, membership gaps, delayed confirmation, simultaneous retries, Lichess sync and HTTP/socket authorization. Checked readiness, the served bundle, 401 on anonymous standings and preservation of the existing Lichess link.
 
+2026-12-20 — P11 implemented owner-scheduled seasons, independent Glicko-2 pools, a verification window, automatic championships and archived standings. Lint, type checks, six unit tests, both builds and all nine Docker integration tests passed. Verified manual and Lichess grace-period results, deadline enforcement, overlap rejection, shared titles, qualification and stable archives. The local app is ready, the new routes reject anonymous access and the Lichess link is intact. Removed the disposable test stack.
+
 ## In Progress
 
 No active implementation.
 
 ## Next
 
-Confirm P11 seasons, championships and archived standings before implementation. Global ratings remain unchanged in P9. The ten-minute chess benchmark remains unmeasured.
+Confirm P12 challenges, rivalries and community analytics before implementation. The ten-minute chess benchmark remains unmeasured.
 
 ## Decisions Made
+
+- 2026-12-20 — Each season starts at 1500 per category. The owner schedules non-overlapping play windows. The approved 24-hour verification period can overlap the next season. Game finish time selects the season, and late verification leaves archived results unchanged. End-of-play members with ten games in a category qualify. Exact top rating ties share the title.
 
 - 2026-12-20 — P10 uses independent 1500 starts per league and time control. Eligibility uses recorded finish time in every shared league so verification delays do not change which competitions count. Retain departed players’ ratings for rejoining. Current members alone can read standings.
 
@@ -59,7 +63,7 @@ Confirm P11 seasons, championships and archived standings before implementation.
 
 ## Open Questions
 
-P11 season timing, resets and championship rules remain undecided.
+P12 challenge scope and rules await confirmation.
 
 ## Known Issues
 

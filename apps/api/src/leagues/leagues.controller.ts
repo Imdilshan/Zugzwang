@@ -1,3 +1,4 @@
+import { Seasons } from './seasons'
 import { Standings } from './standings'
 import { Category } from '../generated/prisma/client'
 import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, ParseEnumPipe, Post, Query, Req } from '@nestjs/common'
@@ -9,16 +10,23 @@ import { LeaguesService } from './leagues.service'
 
 class CreateLeague extends createZodDto(z.strictObject({ name: z.string().trim().min(1).max(80).regex(/^[^\p{Cc}]+$/u) })) {}
 class Invitation extends createZodDto(z.strictObject({ token: z.string().regex(/^[\w-]{43}$/) })) {}
-class Page extends createZodDto(z.strictObject({
+class Schedule extends createZodDto(z.strictObject({
+  name: z.string().trim().min(1).max(80).regex(/^[^\p{Cc}]+$/u),
+  startsAt: z.iso.datetime({ offset: true }).optional(),
+  endsAt: z.iso.datetime({ offset: true }),
+})) {}
+const pagination = z.strictObject({
   skip: z.coerce.number().int().min(0).max(2147483647).default(0),
   take: z.coerce.number().int().min(1).max(100).default(50),
-})) {}
+})
+class Page extends createZodDto(pagination) {}
+class SeasonPage extends createZodDto(pagination.extend({ archived: z.enum(['true','false']).optional() })) {}
 
 @ApiTags('Leagues')
 @ApiBearerAuth()
 @Controller('leagues')
 export class LeaguesController {
-  constructor(private leagues: LeaguesService, private standings: Standings) {}
+  constructor(private leagues: LeaguesService, private standings: Standings, private seasons: Seasons) {}
 
   @Post()
   create(@Req() req: AuthRequest, @Body() body: CreateLeague) {
@@ -28,6 +36,24 @@ export class LeaguesController {
   @Get()
   list(@Req() req: AuthRequest, @Query() page: Page) {
     return this.leagues.list(req.userId, page.skip, page.take)
+  }
+
+  @Post(':id/seasons')
+  schedule(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: Schedule) {
+    req.audit = { actor: req.userId, target: id }
+    return this.seasons.create(req.userId, id, body)
+  }
+
+  @Get(':id/seasons')
+  seasonsList(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Query() page: SeasonPage) {
+    return this.seasons.list(req.userId, id, page.skip, page.take, page.archived === 'true')
+  }
+
+  @Get(':id/seasons/:seasonId/standings/:category')
+  seasonBoard(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('seasonId', ParseUUIDPipe) seasonId: string,
+    @Param('category', new ParseEnumPipe(Category)) category: Category, @Query() page: Page) {
+    return this.seasons.board(req.userId, id, seasonId, category, page.skip, page.take)
   }
 
   @Get(':id/standings/:category')

@@ -18,7 +18,7 @@ export function recordHttp(status: number, elapsedMs: number) {
   observe('zz_http_duration_seconds', elapsedMs / 1000)
 }
 
-export function jobFailure(job: 'expiry' | 'delivery' | 'lichess') {
+export function jobFailure(job: 'expiry' | 'delivery' | 'lichess' | 'seasons') {
   increment('zz_job_failures_total{job="' + job + '"}')
 }
 

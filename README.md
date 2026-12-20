@@ -14,7 +14,7 @@ flowchart LR
   API -->|authoritative reads| DB
   Project --> Rooms["Public ladder and private league rooms"]
   Rooms -->|change notifications| Browser
-  Jobs["BullMQ report expiry"] --> DB
+  Jobs["BullMQ expiry and season closure"] --> DB
 ```
 
 ## Run locally
@@ -32,6 +32,10 @@ Open [Zugzwang](http://localhost:4173) or [Swagger](http://localhost:3000/docs).
 ## Private leagues
 
 Open [Leagues](http://localhost:4173/#leagues), create a league and select **Create invite link**. Copy the link before leaving the page. You can replace it at any time. Anyone with the link can sign in and join for seven days. Removing a member revokes the active link. Open a league to follow live standings in each time control. Ratings start at 1500 independently of global ladders. Verified games count in each league both players belonged to at game finish.
+
+## League seasons
+
+Owners can open **Schedule a season** on the league page. Every player starts at 1500 per time control. Play ten verified games in a time control to qualify for its championship. Games must finish before the season ends. Verification stays open for another 24 hours. The highest qualifying rating wins, exact ties share the title, and past standings remain available under **Past champions and archives**.
 
 ## Verify
 

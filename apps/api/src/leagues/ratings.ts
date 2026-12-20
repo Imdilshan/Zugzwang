@@ -37,6 +37,25 @@ export async function rateSharedLeagues(tx: Prisma.TransactionClient, game: Repo
         ...key, version, ratedAt, reportId: game.id, algorithm, before: before[color], after: after[color],
       } })
     }
+    const season = await tx.season.findFirst({ where: {
+      leagueId, finalizedAt: null, startsAt: { lte: finishedAt }, endsAt: { gt: finishedAt }, deadline: { gt: ratedAt },
+    } })
+    if (season) {
+      const seasonId = season.id
+      await tx.seasonRating.createMany({
+        data: ids.map(userId => ({ seasonId, userId, category })), skipDuplicates: true,
+      })
+      const pair = await tx.seasonRating.findMany({ where: { seasonId, category, userId: { in: ids } } })
+      const [w, b] = pair[0].userId === ids[0] ? pair : pair.reverse()
+      const change = rateGame(preview(w, ratedAt), preview(b, ratedAt), whiteScore, category)
+      for (const player of [w, b]) {
+        const key = { seasonId, userId: player.userId, category }
+        await tx.seasonRating.update({
+          where: { seasonId_userId_category: key },
+          data: { ...(player === w ? change.white : change.black), ratedAt, games: { increment: 1 } },
+        })
+      }
+    }
     const { version } = await tx.league.update({ where: { id: leagueId }, data: { version: { increment: 1 } } })
     await tx.outbox.create({ data: {
       aggregate: 'league:' + leagueId, version, kind: 'league.rated', payload: { category, reportId: game.id },

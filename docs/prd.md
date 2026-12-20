@@ -55,3 +55,13 @@ Membership does not change global ratings or expose private reports.
 Every member starts at 1500 with RD 500 and volatility 0.09 in each of five independent league time controls. Use the global Glicko-2 rules and provisional threshold with league-specific inputs. A verified result counts once in every league shared by both players at its recorded finish time. Include join time and exclude departure time. Both manual confirmations and Lichess sync qualify. A single linked participant cannot create a league result against an external opponent.
 
 Approval order determines rating order. Delayed results can update former members’ stored ratings. Only active members can see current standings. Leaving hides the player, rejoining preserves their rating and games during membership gaps do not count. Equal ratings share rank. Changes refresh live standings without exposing league information on public ladders.
+
+## Seasons and championships
+
+Only the league owner can schedule a season. A name and end time are required. Omit the start to begin immediately. Playing windows in the same league cannot overlap. Dates are fixed on creation. An adjacent season may begin during the previous season’s verification window.
+
+Each league season starts every member at 1500, RD 500 and volatility 0.09 in each of the five time controls. Use the existing Glicko-2 rules and verification order. A result must qualify for the league and finish at or after season start and strictly before season end. It can be verified until, but excluding, the instant 24 hours after the end. Manual report expiry still applies. Later approvals can still affect lifetime league and global ratings, but cannot change the season.
+
+Use the end-of-play roster for final standings. Only current members have access to the league page. Each time control awards a championship to the highest unrounded rating among players with at least ten verified games in that time control. Exact ties share the title. Other players keep their ranks but cannot win the title. If nobody qualifies, leave the title vacant.
+
+Show the verification deadline, standings, previous champions and read-only archives on the league page. Retain the original handles, ratings, game counts and ranks after membership and account changes.

@@ -1,3 +1,4 @@
+import { Seasons } from './Seasons'
 import { control, Tabs, type Player } from '../chess/Ladders'
 import { useEffect, useState } from 'react'
 import { api, date, now, useData, useUpdates, type User } from '../../api'
@@ -98,6 +99,8 @@ export function Roster({id,user,category}:{id:string,user:User,category:string})
   return <>
     <a href="#leagues">← My leagues</a>
     <div><span className="eyebrow">Private league</span><h1>{data.name}</h1></div>
+    <Seasons path={path+'/seasons'} owner={owner} reload={reload} live={live} category={category} version={version}/>
+    <h2>Lifetime standings</h2>
     <LeagueBoard id={id} category={category} version={version} live={live} user={user}/>
     <div className="columns"><section><h2>Members · {data._count.members}</h2>
       {data.members.map(m=><div className="split problem" key={m.userId}>

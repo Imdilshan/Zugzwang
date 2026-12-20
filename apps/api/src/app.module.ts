@@ -1,3 +1,5 @@
+import { Seasons } from './leagues/seasons'
+import { SeasonClock } from './jobs/season-clock'
 import { Standings } from './leagues/standings'
 import { LeaguesService } from './leagues/leagues.service'
 import { LeaguesController } from './leagues/leagues.controller'
@@ -33,6 +35,6 @@ import { Delivery } from './jobs/delivery'
     }),
   ],
   controllers: [LeaguesController, Operations, AuthController, UsersController, Tickets],
-  providers: [Standings, LeaguesService, AuthService, AccessGuard, Rooms, Delivery, { provide: APP_GUARD, useExisting: AccessGuard }],
+  providers: [SeasonClock, Seasons, Standings, LeaguesService, AuthService, AccessGuard, Rooms, Delivery, { provide: APP_GUARD, useExisting: AccessGuard }],
 })
 export class AppModule {}

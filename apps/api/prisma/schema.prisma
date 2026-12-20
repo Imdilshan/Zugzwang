@@ -14,6 +14,7 @@ enum Role {
 }
 
 model User {
+  seasonRatings SeasonRating[]
   leagueRatings LeagueRating[]
   pastMemberships LeagueTerm[]
   ownedLeagues League[]
@@ -169,6 +170,7 @@ model Outbox {
 }
 
 model League {
+  seasons      Season[]
   version      Int            @default(0)
   ratings      LeagueRating[]
   pastMembers  LeagueTerm[]
@@ -238,4 +240,53 @@ model LeagueHistory {
 
   @@id([leagueId, userId, category, version])
   @@unique([leagueId, reportId, userId])
+}
+
+model Season {
+  id          String   @id @default(uuid()) @db.Uuid
+  leagueId    String   @db.Uuid
+  league      League   @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  name        String   @db.VarChar(80)
+  startsAt    DateTime @db.Timestamptz(3)
+  endsAt      DateTime @db.Timestamptz(3)
+  deadline    DateTime @db.Timestamptz(3)
+  finalizedAt DateTime? @db.Timestamptz(3)
+  ratings     SeasonRating[]
+  results     SeasonResult[]
+
+  @@index([leagueId, startsAt])
+  @@index([finalizedAt, deadline])
+}
+
+model SeasonRating {
+  seasonId   String   @db.Uuid
+  userId     String   @db.Uuid
+  category   Category
+  rating     Float    @default(1500)
+  rd         Float    @default(500)
+  volatility Float    @default(0.09)
+  ratedAt    DateTime? @db.Timestamptz(3)
+  games      Int      @default(0)
+  season     Season   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id])
+
+  @@id([seasonId, userId, category])
+}
+
+model SeasonResult {
+  seasonId   String   @db.Uuid
+  userId     String   @db.Uuid
+  category   Category
+  handle     String
+  rating     Float
+  rd         Float
+  volatility Float
+  ratedAt    DateTime? @db.Timestamptz(3)
+  games      Int
+  rank       Int
+  champion   Boolean
+  season     Season   @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+
+  @@id([seasonId, category, userId])
+  @@index([seasonId, category, rank])
 }

@@ -114,6 +114,9 @@ test('Lichess verification, participant checks, manual overlap and duplicate imp
   const invite=await request('/leagues/'+league.id+'/invite',white,{})
   await request('/leagues/join',black,{token:invite.token})
   await db.leagueMember.updateMany({where:{leagueId:league.id},data:{joinedAt:new Date(Date.now()-120000)}})
+  const end=Date.now()-1000
+  const season=await db.season.create({data:{leagueId:league.id,name:'Import window',
+    startsAt:new Date(Date.now()-120000),endsAt:new Date(end),deadline:new Date(end+86400000)}})
   const pending=await manual(9)
   const confirmed=await manual(10)
   await request('/chess/reports/'+confirmed.id+'/confirm',white,{})
@@ -131,6 +134,7 @@ test('Lichess verification, participant checks, manual overlap and duplicate imp
   const leagueRows=await request('/leagues/'+league.id+'/standings/BLITZ',white)
   assert.ok(leagueRows.length===2 && leagueRows.every(r=>r.version===1))
   assert.equal(await db.leagueHistory.count({where:{reportId:pending.id}}),2)
+  assert.equal(await db.seasonRating.count({where:{seasonId:season.id,games:1}}),2)
   const visitor=await player()
   await link(visitor,'visitor')
   const late=await waitForSync(visitor)

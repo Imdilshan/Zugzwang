@@ -102,3 +102,13 @@ The same PostgreSQL transaction handles manual approval, verified imports and a 
 GET /leagues/{id}/standings/{category} checks active membership before any cache read. The cache uses zz:{league:ID:CATEGORY} and the current league revision. A cold or outdated generation is rebuilt from a repeatable-read PostgreSQL snapshot using rank() and the existing atomic Lua swap. Current members without a game have virtual initial ratings. Store rows only after their first eligible game. Membership, handle and account visibility changes advance the revision and enqueue invalidations.
 
 Subscribe with a session JWT, type league and a league UUID in id. The server assigns a per-user room. The relay targets current members through the Socket.IO Redis adapter. Notifications contain no rankings. Removal sends a refresh signal to the departing member. The client reloads standings and roster over authenticated HTTP on changes and reconnects, with polling as a fallback.
+
+## Seasons
+
+The authenticated owner schedules a season with POST /leagues/{id}/seasons. The service locks the league before checking for overlapping play intervals. A database constraint fixes the deadline at the end plus 24 hours. The client submits ISO timestamps and displays the schedule in local time. The playing interval is start-inclusive and end-exclusive.
+
+Eligible manual and Lichess results reach rateSharedLeagues in the same transaction as lifetime ratings. For each shared league, the recorded finish time selects a season. The rating timestamp must precede its deadline. SeasonRating is keyed by season, user and category. Missing records represent 1500, RD 500 and volatility 0.09. Each rating transaction updates both players together and reuses the existing league history uniqueness checks and private change notification.
+
+BullMQ runs the season clock every ten seconds. It locks one due league at a time with SKIP LOCKED, then rechecks finalization. Active and past membership intervals reconstruct the roster at season end. A PostgreSQL window query ranks everyone and identifies the maximum rating among eligible players, including ties. One transaction snapshots every time control into SeasonResult, sets finalizedAt and emits an outbox event. Retrying or restarting cannot finalize the same season twice.
+
+GET /leagues/{id}/seasons lists open and upcoming seasons. Add archived=true for completed seasons with champion handles. GET /leagues/{id}/seasons/{seasonId}/standings/{category} reads live scores or the stored archive. Both lists and standings accept skip and take. Current membership is required even for old seasons. Archived ranks never depend on current handles or ratings.
