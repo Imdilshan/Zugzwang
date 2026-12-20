@@ -62,7 +62,7 @@ export function Ladder({category,user}:{category:string,user?:User}) {
     </div></>
 }
 
-type Change = {version:number,ratedAt:string,before:{rating:number},after:{rating:number,rd:number}}
+type Change = {version:number,link?:string,finishedAt:string,ratedAt:string,before:{rating:number},after:{rating:number,rd:number}}
 export function Profile({id,category,user}:{id:string,category:string,user?:User}) {
   const [skip,set] = useState(0)
   const {version} = useUpdates({type:'ladder',category})
@@ -86,7 +86,7 @@ export function Profile({id,category,user}:{id:string,category:string,user?:User
     <div className="scroll"><table><thead><tr><th>Game</th><th>Date</th><th>Rating</th><th>Change</th></tr></thead>
       <tbody>{data.map(d=>{
         const delta=Math.round(d.after.rating)-Math.round(d.before.rating)
-        return <tr key={d.version}><td>{d.version}</td><td>{date(d.ratedAt)}</td>
+        return <tr key={d.version}><td>{d.link ? <a href={d.link} target="_blank" rel="noreferrer">{d.version} ↗</a> : d.version}</td><td>{date(d.finishedAt)}</td>
           <td>{Math.round(d.after.rating)}{d.after.rd>=110 && <abbr title="Provisional rating">?</abbr>}</td>
           <td className={delta<0?'down':'up'}>{delta>0?'+':''}{delta}</td></tr>
       })}</tbody></table></div></>}

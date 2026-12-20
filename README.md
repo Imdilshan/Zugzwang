@@ -1,6 +1,6 @@
 # Zugzwang
 
-Zugzwang is a real-time chess platform. Join a time-control ladder, report a game for opponent confirmation or import a rated game from Lichess. Follow live rankings and track your Glicko-2 history.
+Zugzwang is a real-time chess platform. Join a time-control ladder, report a game for opponent confirmation or sync your rated Lichess games. Follow live rankings and track your Glicko-2 history.
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ docker compose exec -T api npm run test:integration -w apps/api
 
 ## Providers
 
-[Link Lichess and import games](docs/providers.md). Manual reports work without a linked account.
+[Link Lichess](docs/providers.md) to automatically sync the last 30 days and new rated games every five minutes, even against unregistered opponents. Manual reports work without a linked account.
 
 ## Operations
 

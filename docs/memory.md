@@ -22,6 +22,8 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-20 — Converted Zugzwang to chess only. Updated the database, services, UI, tests, documentation and load scripts. Lint, type checking, unit tests, builds and all seven integration tests passed. The [20-second benchmark](load-test.md) sustained 500 spectators and verified 101 games. Updated the existing local containers in place. Verified readiness, one linked account, a working Blitz ladder and 404 responses on both retired route groups.
 
+2026-12-20 — Implemented and activated Lichess sync. Lint, type checks, six unit tests, both builds and seven Docker integration tests passed. Verified the 300,000 ms BullMQ schedule, the running sync endpoint and the initial account scan with zero eligible games. In a disposable stack, processed a real older game twice with one report and one rating entry. Removed the disposable stack.
+
 ## In Progress
 
 No active implementation.
@@ -31,6 +33,8 @@ No active implementation.
 The ten-minute chess benchmark remains unmeasured.
 
 ## Decisions Made
+
+- 2026-12-20 — Approved a 30-day initial sync followed by five-minute scans and manual Sync now. This supersedes individual game selection to limit cherry-picking. Automatically join affected ladders. Use Lichess game-time ratings with estimated RD 110 or 500 for provisional opponents. The provider supplies no historical RD. Keep the five-game daily cap. Later links can add only the missing side within their window. See [provider rules](providers.md).
 
 - 2026-12-20 — Focus exclusively on chess at the user's request. Keep migration history for upgrades, archive populated retired tables outside the active schema and preserve existing admins. Other users have player access.
 - 2026-12-19 — Use a one-to-one Lichess link and explicit imports by game ID. No persistent provider token is needed for public exports. Use lastMoveAt for matching and pair limits.

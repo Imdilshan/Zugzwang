@@ -1,4 +1,5 @@
-import { api, useData } from '../../api'
+import { useEffect, useState } from 'react'
+import { api, date, useData } from '../../api'
 import { Form, Status } from '../../ui'
 
 export async function completeLink() {
@@ -11,20 +12,28 @@ export async function completeLink() {
 }
 
 export function Lichess() {
-  const {data,error} = useData<{lichessId:string|null}>('/lichess')
+  const [version, refresh] = useState(0)
+  const {data,error} = useData<{lichessId:string|null,syncedAt:string|null,pending:boolean,syncSkipped:number}>('/lichess',version)
+  useEffect(()=>{
+    if (!data?.lichessId) return
+    const timer = setInterval(()=>refresh(n=>n+1),data.pending?2000:30000)
+    return ()=>clearInterval(timer)
+  },[data?.pending,data?.lichessId])
   if (!data) return <Status error={error}/>
   return <div className="problem">
     <h2>Lichess</h2>
     {data.lichessId ? <>
-      <p>Linked as {data.lichessId}. Both players must link accounts and join the matching ladder.</p>
-      <Form label="Import rated game" reset submit={async ({game})=>{
-        const id = /^(?:https?:\/\/(?:www\.)?lichess\.org\/)?([a-zA-Z0-9]{8})(?:[a-zA-Z0-9]{4})?(?:[/?#].*)?$/.exec(game.trim())?.[1]
-        if (!id) throw new Error('Enter an eight-character game ID or a Lichess game URL.')
-        await api('/lichess/import',{gameId:id})
-        location.hash='games'
-      }}><label>Game ID or URL<input name="game" required autoComplete="off" maxLength={2048}/></label></Form>
+      <p>Linked as {data.lichessId}. Rated standard games sync every five minutes, starting with the last 30 days.</p>
+      <p>Sync joins the matching ladders. Games against unlinked opponents use their Lichess rating and estimated rating deviation. Up to five games per opponent count each UTC day.</p>
+      <p role="status">{data.pending ? 'Syncing games…' : data.syncedAt ? 'Last successful sync · '+date(data.syncedAt) : 'Waiting for the first sync.'}</p>
+      {data.syncSkipped>0 && <p>{data.syncSkipped} skipped in the last scan due to limits or conflicting reports.</p>}
+      {!data.pending && <Form label="Sync now" submit={async ()=>{
+        await api('/lichess/sync',{})
+        refresh(n=>n+1)
+      }}/>}
+      <a href="#games">View my games →</a>
     </> : <>
-      <p>Link one Lichess identity to verify rated games. This link cannot be changed from your account.</p>
+      <p>Link one Lichess identity to automatically rate your last 30 days of standard rated games and future games. This link cannot be changed from your account.</p>
       <Form label="Link Lichess account" submit={async ()=>{
         const result = await api<{url:string}>('/lichess/start',{})
         location.assign(result.url)

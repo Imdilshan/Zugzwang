@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common'
 import { DomainError } from '../../common/http'
 import { PrismaService } from '../../common/prisma/prisma.service'
@@ -38,9 +39,39 @@ function matches(report: Report, game: Game) {
 }
 
 async function reconcile(tx: Prisma.TransactionClient, game: Game) {
+  const evidence = game.sourceId ?? linkedGame(game.link)
+  if (evidence) {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'source:' + evidence}))`
+    const known = await tx.report.findUnique({ where: { sourceId: evidence } })
+    if (known) {
+      if (game.sourceId && [known.reporterId, known.opponentId].includes(game.reporterId)) return known
+      if (game.sourceId && known.externalId && !known.opponentId && known.reporterId === game.opponentId &&
+          matches(known, game) && await tx.user.count({ where: { id: game.reporterId, lichessId: known.externalId, disabledAt: null } })) {
+        const first = await tx.history.findUniqueOrThrow({
+          where: { reportId_userId: { reportId: known.id, userId: known.reporterId } },
+        })
+        const strength = z.object({ rating: z.number(), rd: z.number(), volatility: z.number() }).parse(first.before)
+        const report = await tx.report.update({ where: { id: known.id }, data: { opponentId: game.reporterId } })
+        await tx.rating.createMany({ data: [{ userId: game.reporterId, category: report.category }], skipDuplicates: true })
+        const update = await applyRatings(tx, report, strength)
+        return record(tx, report, 3, update.changes)
+      }
+      throw new DomainError(409, 'DUPLICATE_GAME', 'This game has already been reported.')
+    }
+  }
+  if (!game.opponentId) {
+    const linked = await tx.report.findMany({
+      where: { OR: [{ reporterId: game.reporterId }, { opponentId: game.reporterId }],
+        link: { contains: game.sourceId?.slice(8) }, sourceId: null },
+      select: { link: true },
+    })
+    if (linked.some(row => linkedGame(row.link) === game.sourceId)) {
+      throw new DomainError(409, 'MANUAL_CONFLICT', 'An existing report references this game.')
+    }
+    return
+  }
   const pair = [game.reporterId, game.opponentId].sort()
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'games:' + pair.join(':')}))`
-  const evidence = game.sourceId ?? linkedGame(game.link)
   const minute = Math.floor(game.finishedAt.getTime() / 60000) * 60000
   const rows = await tx.$queryRaw<Report[]>`
     SELECT * FROM "Report"
@@ -87,10 +118,16 @@ export class ReportsService {
       return await this.db.$transaction(async tx => {
         const previous = await reconcile(tx, game)
         if (previous?.status === 'CONFIRMED') return previous
+        const ids = game.opponentId ? [game.reporterId, game.opponentId].sort() : [game.reporterId]
+        if (game.sourceId) {
+          await tx.rating.createMany({
+            data: ids.map(userId => ({ userId, category: game.category })), skipDuplicates: true,
+          })
+        }
         const members = await tx.rating.count({ where: {
-          category: game.category, userId: { in: [game.reporterId, game.opponentId] }, user: { disabledAt: null },
+          category: game.category, userId: { in: ids }, user: { disabledAt: null },
         } })
-        if (members !== 2) throw new DomainError(409, 'JOIN_REQUIRED', 'Both players must join this ladder.')
+        if (members !== ids.length) throw new DomainError(409, 'JOIN_REQUIRED', 'Both players must join this ladder.')
         const createdAt = await databaseTime(tx)
         const expiresAt = new Date(createdAt.getTime() + 86_400_000)
         const report = previous ?? await tx.report.create({ data: { ...game, createdAt, expiresAt } })

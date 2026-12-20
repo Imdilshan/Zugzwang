@@ -32,7 +32,7 @@ Global roles are `PLAYER` and `ADMIN`. Registration grants only `PLAYER`. Store 
 
 - Manual reports identify both players, colors, a win/draw/loss, game finish time, clock settings, and optional PGN or evidence link. Only the opponent can confirm or dispute a pending report. Void untouched reports 24 hours after receipt. Disputes enter an admin queue for approval of the reported result or voiding.
 - Confirmation or admin approval updates both category ratings and both histories exactly once in one transaction. Reject self-play and duplicate game identities. The cap is five rated games per unordered pair per UTC game day across categories. The cap applies at rating time, including dispute approvals.
-- Zugzwang links Lichess accounts via OAuth and imports eligible rated games through the Lichess API. Match both to linked participants, deduplicate on Lichess game ID, and apply the same rating transaction. Zugzwang owns its ratings and history.
+- Zugzwang links Lichess accounts via OAuth and imports eligible rated games through the Lichess API. Sync the last 30 days on link and every five minutes afterward, with a manual sync option. Include wins, draws and losses in chronological order. Deduplicate by Lichess game ID. Use local ratings for linked players and the Lichess game rating plus estimated RD 110 (established) or 500 (provisional) for external players. See [sync rules](providers.md). Zugzwang owns its ratings and history.
 
 ## Real-time
 
@@ -40,4 +40,4 @@ A verified game updates the public ladder. Reconnecting clients recover a curren
 
 ## Success metrics
 
-Require exactly two history entries per rated game, including after concurrent retries. Target 500 spectators and 100 HTTP requests per second for ten minutes with 90% reads. Keep p95 below 250 ms for reads, 500 ms for writes and one second from commit to visible rating update. Target fewer than 1% failed requests. See the [load test](load-test.md).
+Require exactly one history entry per rated local participant per game, including after concurrent retries. Target 500 spectators and 100 HTTP requests per second for ten minutes with 90% reads. Keep p95 below 250 ms for reads, 500 ms for writes and one second from commit to visible rating update. Target fewer than 1% failed requests. See the [load test](load-test.md).

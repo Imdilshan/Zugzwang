@@ -25,10 +25,14 @@ export class DecisionDto extends createZodDto(z.strictObject({
   reason: z.string().trim().min(1).max(1000),
 })) {}
 
-type Game = Omit<ReportDto, 'finishedAt' | 'color'> & {
+type Game = Omit<ReportDto, 'finishedAt' | 'color' | 'opponentId'> & {
   finishedAt: Date
   reporterId: string
   reporterWhite: boolean
+  opponentId: string | null
+  externalId?: string
+  externalRating?: number
+  externalRd?: number
   sourceId?: string
 }
 

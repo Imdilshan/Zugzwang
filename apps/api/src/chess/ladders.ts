@@ -71,8 +71,9 @@ export class Ladders {
 
   history(category: Category, userId: string, skip: number, take: number) {
     return this.db.$queryRaw`
-      SELECT h.version, h."ratedAt", h.before, h.after, h.algorithm, h."reportId"
-      FROM "History" h JOIN "User" u ON u.id = h."userId"
+      SELECT h.version, h."ratedAt", h.before, h.after, h.algorithm, h."reportId",
+        CASE WHEN r."sourceId" LIKE 'lichess:%' THEN r.link END AS link, r."finishedAt"
+      FROM "History" h JOIN "Report" r ON r.id = h."reportId" JOIN "User" u ON u.id = h."userId"
       WHERE h."userId" = ${userId}::uuid AND h.category = ${category}::"Category"
         AND u."disabledAt" IS NULL
       ORDER BY h.version OFFSET ${skip} LIMIT ${take}`

@@ -20,7 +20,7 @@ export function Report({category,opponent}:{category:string,opponent?:string}) {
       <label>Game link (optional)<input type="url" name="link"/></label><label>PGN (optional)<textarea name="pgn"/></label>
     </Form></section>
 }
-type Game = {id:string,reporterId:string,opponentId:string,reporter:{handle:string},opponent:{handle:string},reporterWhite:boolean,
+type Game = {id:string,reporterId:string,opponentId:string|null,externalId?:string,externalRating?:number,externalRd?:number,reporter:{handle:string},opponent:{handle:string}|null,reporterWhite:boolean,
   outcome:string,status:string,finishedAt:string,expiresAt:string,category:string,baseSeconds:number,incrementSeconds:number,
   sourceId?:string,link?:string,pgn?:string,reason?:string,dispute?:string}
 
@@ -30,15 +30,16 @@ export function Games({admin,user}:{admin:boolean,user:User}) {
   const {data,error}=useData<Game[]>(pages('/chess/reports'+(admin?'/disputes':''),skip),version)
   return <><div className="split"><h1>{admin?'Dispute queue':'My games'}</h1>
     {!admin && <a className="button" href="#report/BLITZ">Report result</a>}</div>
-    {!admin && <a href="#account">Import a rated Lichess game →</a>}
+    {!admin && <a href="#account">Manage Lichess sync →</a>}
     {!data ? <Status error={error}/> : !data.length ? <section>No {admin?'disputes':'games'} to show.</section> :
     data.map(g=>{
       const path='/chess/reports/'+g.id+'/'
       const respond=g.opponentId===user.id && g.status==='PENDING'
       const resolve=admin && ![g.opponentId,g.reporterId].includes(user.id)
-      return <section key={g.id}><div className="split"><h2>{g.reporter.handle} vs {g.opponent.handle}</h2><code>{g.status}</code></div>
+      return <section key={g.id}><div className="split"><h2>{g.reporter.handle} vs {g.opponent?.handle ?? g.externalId}</h2><code>{g.status}</code></div>
         <p>{g.category} · {g.baseSeconds}s + {g.incrementSeconds}s · {date(g.finishedAt)}</p>
         {g.sourceId?.startsWith('lichess:') && <strong>Verified via Lichess</strong>}
+        {g.externalId && <p>Lichess opponent · {g.externalRating} · estimated RD {g.externalRd}</p>}
         <strong>{g.reporter.handle} reported {g.outcome} as {g.reporterWhite?'White':'Black'}</strong>
         {g.status==='PENDING' && <p>Expires {date(g.expiresAt)}</p>}
         {g.link && <a href={g.link} target="_blank" rel="noreferrer">Game link ↗</a>}

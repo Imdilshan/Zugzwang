@@ -1,3 +1,4 @@
+import { LichessSync } from './lichess/sync'
 import { ConfigModule } from '../common/config/config'
 import { LichessController } from './lichess/lichess.controller'
 import { LichessClient } from './lichess/client'
@@ -14,7 +15,7 @@ import { ManualSource } from './results/source'
 @Module({
   imports: [ConfigModule, PrismaModule, RedisModule],
   controllers: [LichessController, LadderController, ReportsController],
-  providers: [LichessClient, LichessSource, Ladders, ReportsService, ManualSource, Expiry],
+  providers: [LichessSync, LichessClient, LichessSource, Ladders, ReportsService, ManualSource, Expiry],
   exports: [Ladders],
 })
 export class ChessModule {}

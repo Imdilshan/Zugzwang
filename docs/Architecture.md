@@ -37,6 +37,8 @@ The standard advantage is split equally between the two colors with opposing sig
 1. Manual ResultSource normalizes colors, clock and finish time. Require both players to join the category and reject self-play. Insert a pending report with unique canonical pair and finish instant, evidence, expiry and outbox event. Enforce the 24-hour deadline under lock. A recurring BullMQ worker expires overdue rows in batches every ten seconds. The Lichess adapter verifies linked identities and rated standard games, reserving provider IDs and reconciling manual matches before rating.
 2. Lock report, pair-day counter and both category rows in consistent ID order. Check actor, state, database time and cap under lock. A dispute routes to admin. Confirmation or admin approval uses server approval time for rating order. Commit status, counter, both ratings, two history rows and one ladder event together. Roll back on calculation failure. Retries return the recorded outcome.
 
+3. The [sync worker](providers.md#automatic-sync) tracks a PostgreSQL cursor per linked account. It reads public exports outside database transactions. Each verified game locks its provider ID before reconciliation. Create missing ladder memberships in the same transaction as the rating change. External participants have no user row. Store their public identity, rating and estimated RD on Report. Write one history entry and ladder change per local player. Later linking only adds the missing history entry if the game is in scope.
+
 ## Prisma outline and ERD
 
 ```mermaid
@@ -53,7 +55,7 @@ erDiagram
 | --- | --- |
 | User, Session, RefreshToken | (normalizedEmail), handle, passwordHash, role, status. Session has user, expiry and revocation. Token has session, (digest), expiry and consumption time. |
 | Rating, History | (user, category), rating, RD, volatility, ratedAt, version. History stores (userId, reportId), before/after values, algorithm version and time. |
-| Report, PairDay | (lowUser, highUser, finishedAt), white, reporter, outcome, base, increment, evidence, status, expiry, resolution actor/reason, optional unique provider ID. Counter keyed by (pair, UTC date). |
+| Report, PairDay | (lowUser, highUser, finishedAt), white, reporter, outcome, base, increment, evidence, status, expiry, resolution actor/reason, optional unique provider ID and optional external opponent snapshot. Counter keyed by (pair, UTC date). |
 | Outbox | (aggregate, version), event ID, schema version, kind, payload, createdAt, publishedAt. Retain event data for reconstruction. |
 
 ## Delivery and recovery

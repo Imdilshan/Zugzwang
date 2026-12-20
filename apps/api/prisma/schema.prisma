@@ -14,6 +14,9 @@ enum Role {
 }
 
 model User {
+  syncSince    DateTime?    @db.Timestamptz(3)
+  syncedAt     DateTime?    @db.Timestamptz(3)
+  syncSkipped  Int          @default(0)
   lichessId    String?      @unique
   id           String       @id @default(uuid()) @db.Uuid
   email        String       @unique
@@ -76,9 +79,12 @@ enum Outcome {
 model Report {
   id               String       @id @default(uuid()) @db.Uuid
   reporterId       String       @db.Uuid
-  opponentId       String       @db.Uuid
+  opponentId       String?      @db.Uuid
+  externalId       String?
+  externalRating   Int?
+  externalRd       Int?
   reporter         User         @relation("reporter", fields: [reporterId], references: [id])
-  opponent         User         @relation("opponent", fields: [opponentId], references: [id])
+  opponent         User?        @relation("opponent", fields: [opponentId], references: [id])
   reporterWhite    Boolean
   outcome          Outcome
   baseSeconds      Int
@@ -99,6 +105,7 @@ model Report {
   history          History[]
 
   @@index([status, expiresAt])
+  @@index([reporterId, externalId, finishedAt])
   @@index([opponentId, createdAt])
   @@index([reporterId, createdAt])
 }

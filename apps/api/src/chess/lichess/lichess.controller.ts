@@ -9,15 +9,14 @@ import { DomainError } from '../../common/http'
 import { RedisService } from '../../common/redis/redis.module'
 import { PrismaService } from '../../common/prisma/prisma.service'
 import { Prisma } from '../../generated/prisma/client'
-import { ReportsService } from '../results/reports.service'
+import { initialWindow, LichessSync } from './sync'
 import { LichessClient, unavailable } from './client'
-import { LichessSource, username } from './source'
+import { username } from './source'
 
 class Callback extends createZodDto(z.strictObject({
   state: z.string().regex(/^[\w-]{43}$/),
   code: z.string().regex(/^\w{1,1024}$/),
 })) {}
-class ImportGame extends createZodDto(z.strictObject({ gameId: z.string().regex(/^[a-zA-Z0-9]{8}$/) })) {}
 const random = () => randomBytes(32).toString('base64url')
 const key = (req: AuthRequest, state: string) => 'zz:lichess:state:' + req.sessionId + ':' + state
 const taken = () => new DomainError(409, 'ALREADY_LINKED', 'One of these accounts is already linked.')
@@ -30,14 +29,17 @@ export class LichessController {
   private readonly clientId: string
 
   constructor(@Inject(CONFIG) config: Config, private redis: RedisService, private db: PrismaService,
-    private client: LichessClient, private source: LichessSource, private reports: ReportsService) {
+    private client: LichessClient, private sync: LichessSync) {
     this.redirect = (config.WEB_ORIGIN ?? 'http://localhost:4173') + '/lichess/callback'
     this.clientId = 'zugzwang-' + createHash('sha256').update(this.redirect).digest('hex').slice(0, 16)
   }
 
   @Get()
-  status(@Req() req: AuthRequest) {
-    return this.db.user.findUniqueOrThrow({ where: { id: req.userId }, select: { lichessId: true } })
+  async status(@Req() req: AuthRequest) {
+    const user = await this.db.user.findUniqueOrThrow({
+      where: { id: req.userId }, select: { lichessId: true, syncedAt: true, syncSkipped: true },
+    })
+    return { ...user, pending: Boolean(user.lichessId) && await this.sync.pending(req.userId) }
   }
 
   @Post('start')
@@ -67,9 +69,10 @@ export class LichessController {
     const lichessId = account.data.id
     try {
       const linked = await this.db.user.updateMany({
-        where: { id: req.userId, lichessId: null, disabledAt: null }, data: { lichessId },
+        where: { id: req.userId, lichessId: null, disabledAt: null }, data: { lichessId, syncSince: initialWindow() },
       })
       if (!linked.count) throw taken()
+      await this.sync.enqueue(req.userId)
       return { lichessId }
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw taken()
@@ -77,12 +80,14 @@ export class LichessController {
     }
   }
 
-  @Post('import')
-  async importGame(@Req() req: AuthRequest, @Body() input: ImportGame) {
-    const sourceId = 'lichess:' + input.gameId
-    const existing = await this.db.report.findFirst({
-      where: { sourceId, OR: [{ reporterId: req.userId }, { opponentId: req.userId }] },
-    })
-    return existing ?? this.reports.submit(req.userId, this.source, input.gameId)
+  @Post('sync')
+  async syncNow(@Req() req: AuthRequest) {
+    if (!(await this.status(req)).lichessId) {
+      throw new DomainError(409, 'LINK_REQUIRED', 'Link your Lichess account first.')
+    }
+    const allowed = await this.redis.client.set('zz:lichess:manual:' + req.userId, '1', 'EX', 30, 'NX')
+    if (!allowed) throw new DomainError(429, 'SYNC_LIMIT', 'Please wait 30 seconds before syncing again.')
+    await this.sync.enqueue(req.userId)
+    return { pending: true }
   }
 }

@@ -10,4 +10,4 @@ Keep original phase identifiers for links to historical work. Each row describes
 | P4 | Publish ladder changes through the outbox, Redis and Socket.IO | Multiple instances deliver updates and clients recover after reconnect or cache loss. |
 | P5 | Provide ladders, profiles, history graphs, account controls, game reports and the admin dispute queue | Players can complete the manual game flow and spectators can follow public ratings. |
 | P6 | Measure health, abuse controls and load performance | Run the full [chess benchmark](load-test.md) and record results against the [targets](prd.md#success-metrics). |
-| P7 | Link Lichess accounts and import rated standard games | Verify ownership, deduplication, manual overlap and the shared rating transaction. |
+| P7 | Link Lichess accounts and sync rated standard games automatically | Verify ownership, pagination, external ratings, later linking, deduplication, manual overlap and the shared rating transaction. |
