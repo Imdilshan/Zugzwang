@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common'
-import { createHash, randomUUID } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { RedisService } from './redis.service'
 import { log } from '../http'
 
-export const fingerprint = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 
 // Stage a complete generation off the read path, then swap both indexes together.
 const swap = `

@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "start": "node dist/main.js",
-    "test": "tsc && node --test dist/common/config/config.spec.js dist/chess/domain/glicko.spec.js dist/scoreboard/domain/icpc.spec.js dist/elimination/scoring.spec.js"
+    "test": "tsc && node --test dist/common/config/config.spec.js dist/chess/domain/glicko.spec.js"
   },
   "dependencies": {
     "@nestjs/common": "^11",

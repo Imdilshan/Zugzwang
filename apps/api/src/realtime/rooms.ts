@@ -8,17 +8,10 @@ import { z } from 'zod'
 import { AccessGuard, Public } from '../auth/access.guard'
 import { Category } from '../generated/prisma/client'
 import { RedisService } from '../common/redis/redis.module'
-import { fingerprint } from '../common/redis/ranks'
 import { log } from '../common/http'
 import { Ladders } from '../chess/ladders'
-import { EliminationService } from '../elimination/elimination.service'
-import { ScoreboardService } from '../scoreboard/scoreboard.service'
 
-const subscription = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('ladder'), category: z.enum(Category) }),
-  z.strictObject({type:z.literal('elimination'),id:z.uuid().toLowerCase()}),
-  z.strictObject({ type: z.literal('contest'), id: z.uuid().toLowerCase(), live: z.boolean().default(false) }),
-])
+const subscription = z.strictObject({ type: z.literal('ladder'), category: z.enum(Category) })
 const credentials = z.strictObject({ token: z.string().min(1).max(4096) })
 const guest = z.object({ scope: z.literal('spectator'), exp: z.number() })
 
@@ -44,8 +37,6 @@ export class Rooms implements OnApplicationBootstrap, OnModuleDestroy {
     private redis: RedisService,
     private auth: AccessGuard,
     private jwt: JwtService,
-    private boards: ScoreboardService,
-    private eliminations: EliminationService,
     private ladders: Ladders,
   ) {}
 
@@ -65,7 +56,6 @@ export class Rooms implements OnApplicationBootstrap, OnModuleDestroy {
       this.identity(socket).then(() => next(), () => next(new Error('UNAUTHORIZED')))
     })
     this.io.on('connection', socket => this.connect(socket))
-    this.io.on('staff-change', (room, version) => void this.notifyStaff(room, version))
     this.timer = setInterval(() => {
       for (const socket of this.io.sockets.sockets.values()) {
         if (socket.data.actor) void this.identity(socket).catch(() => socket.disconnect(true))
@@ -101,27 +91,16 @@ export class Rooms implements OnApplicationBootstrap, OnModuleDestroy {
       const parsed = subscription.safeParse(input)
       if (!parsed.success) return reply({ error: 'INVALID_INPUT' })
       const target = parsed.data
-      const room = target.type === 'ladder' ? 'ladder:' + target.category
-        : target.type === 'elimination' ? 'elimination:' + target.id : this.boards.room(target.id, target.live)
+      const room = 'ladder:' + target.category
       if (socket.data.busy || (!socket.rooms.has(room) && socket.rooms.size > 20)) {
         return reply({ error: 'SUBSCRIPTION_LIMIT' })
       }
       socket.data.busy = true
       try {
         await this.identity(socket)
-        if (target.type === 'contest' && target.live && !socket.data.actor) return reply({ error: 'FORBIDDEN' })
-        if (target.type === 'contest' && target.live) await this.boards.authorize(target.id, socket.data.actor)
         await socket.join(room)
-        if (target.type === 'ladder') {
-          const { version, rows } = await this.ladders.snapshot(target.category)
-          reply({ room, version: String(version), snapshot: { version, rows } })
-        } else if (target.type === 'elimination') {
-          const snapshot = await this.eliminations.board(target.id)
-          reply({ room,version:String(snapshot.version),snapshot })
-        } else {
-          const snapshot = await this.boards.board(target.id, target.live ? socket.data.actor : undefined)
-          reply({ room, version: fingerprint(snapshot), snapshot })
-        }
+        const { version, rows } = await this.ladders.snapshot(target.category)
+        reply({ room, version: String(version), snapshot: { version, rows } })
       } catch {
         await socket.leave(room)
         reply({ error: 'SUBSCRIPTION_DENIED' })
@@ -134,30 +113,8 @@ export class Rooms implements OnApplicationBootstrap, OnModuleDestroy {
     })
   }
 
-  private async notifyStaff(room: string, version: string) {
-    const id = room.split(':')[1]
-    const members = this.io.sockets.adapter.rooms.get(room)
-    if (!members) return
-    for (const member of members) {
-      const socket = this.io.sockets.sockets.get(member)
-      if (!socket?.data.actor) continue
-      try {
-        await this.identity(socket)
-        await this.boards.authorize(id, socket.data.actor)
-        if (socket.rooms.has(room)) socket.emit('changed', { room, version })
-      } catch {
-        socket.disconnect(true)
-      }
-    }
-  }
-
-  async changed(room: string, version: string) {
-    if (room.endsWith(':live')) {
-      this.io.serverSideEmit('staff-change', room, version)
-      await this.notifyStaff(room, version)
-    } else {
-      this.io.to(room).emit('changed', { room, version })
-    }
+  changed(room: string, version: string) {
+    this.io.to(room).emit('changed', { room, version })
   }
 
   async onModuleDestroy() {

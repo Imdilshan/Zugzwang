@@ -7,7 +7,7 @@ import { AppModule } from './app.module'
 import { CONFIG, Config } from './common/config/config'
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { rawBody: true })
+  const app = await NestFactory.create(AppModule)
   app.enableShutdownHooks()
   app.use(requestLog)
   app.useGlobalFilters(new ErrorFilter())

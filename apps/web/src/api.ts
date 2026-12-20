@@ -78,7 +78,7 @@ export function useData<T>(path: string, version = 0): {data?:T,error?:string} {
   return result?.path === path ? result : {}
 }
 
-export function useUpdates(room?: object, privateRoom = false) {
+export function useUpdates(room?: {type: 'ladder', category:string}) {
   const [version, update] = useState(0)
   const [live, online] = useState(false)
   const key = JSON.stringify(room)
@@ -100,8 +100,7 @@ export function useUpdates(room?: object, privateRoom = false) {
     }
     async function connect() {
       try {
-        if (privateRoom) await api('/users/me')
-        const token = privateRoom ? access : (await api<{token:string}>('/realtime/ticket')).token
+        const token = (await api<{token:string}>('/realtime/ticket')).token
         if (active) {
           socket.auth = { token }
           socket.connect()
@@ -138,6 +137,6 @@ export function useUpdates(room?: object, privateRoom = false) {
       clearTimeout(retry)
       clearInterval(poll)
     }
-  }, [key, privateRoom])
+  }, [key])
   return { version, live, reload: () => update(n => n + 1) }
 }

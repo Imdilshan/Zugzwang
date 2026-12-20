@@ -9,8 +9,6 @@ import { PrismaService } from '../common/prisma/prisma.service'
 import { RedisService } from '../common/redis/redis.module'
 import { Rooms } from '../realtime/rooms'
 import { Ladders } from '../chess/ladders'
-import { ScoreboardService } from '../scoreboard/scoreboard.service'
-import { ContestClock } from './contest-clock'
 
 const stream = 'zz:events'
 const group = 'rankings'
@@ -43,9 +41,7 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
     private redis: RedisService,
     private ranks: Ranks,
     private rooms: Rooms,
-    private boards: ScoreboardService,
     private ladders: Ladders,
-    private clock: ContestClock,
   ) {}
 
   onApplicationBootstrap() {
@@ -82,7 +78,7 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
   private async notify(room: string, version: string) {
     const key = 'zz:{' + room + '}:sent'
     if (await this.redis.client.get(key) === version) return
-    await this.rooms.changed(room, version)
+    this.rooms.changed(room, version)
     await this.redis.client.set(key, version)
   }
 
@@ -91,18 +87,6 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
     if (kind === 'ladder') {
       const result = await this.ladders.snapshot(z.enum(Category).parse(id), 0, 100, true)
       if (result.applied) await this.notify(aggregate, String(result.version))
-    } else if (kind === 'elimination') {
-      const series = await this.db.elimination.findUnique({where:{id},select:{version:true}})
-      if (!series) return
-      await this.clock.scheduleRound(id)
-      await this.notify(aggregate,String(series.version))
-    } else if (kind === 'contest') {
-      const contest = await this.db.contest.findUnique({ where: { id }, select: { state: true } })
-      if (!contest || contest.state === 'DRAFT') return
-      for (const live of [false, true]) {
-        const update = await this.boards.project(id, live)
-        if (update) await this.notify(update.room, update.version)
-      }
     }
   }
 
@@ -113,9 +97,6 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
       const event = envelope.parse(JSON.parse(fields[1]))
       timestamps.push(event.createdAt)
       aggregates.add(event.aggregate)
-      if (event.kind === 'contest.scheduled' || event.kind === 'contest.verdict') {
-        await this.clock.schedule(event.aggregate.split(':')[1])
-      }
     }
     for (const aggregate of aggregates) await this.project(aggregate)
     timestamps.forEach(projected)
@@ -123,13 +104,6 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   private async repair() {
-    const active = await this.db.contest.findMany({ where: { state: { not: 'DRAFT' } }, select: { id: true } })
-    for (const { id } of active) {
-      const room = 'contest:' + id
-      if (!await this.ranks.intact(room + ':public') || !await this.ranks.intact(room + ':live')) {
-        await this.project(room)
-      }
-    }
     for (const category of Object.values(Category)) {
       const room = 'ladder:' + category
       if (!await this.ranks.intact(room)) await this.project(room)

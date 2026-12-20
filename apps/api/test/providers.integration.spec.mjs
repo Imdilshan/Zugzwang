@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { generateKeyPairSync, randomUUID, sign } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import test from 'node:test'
 import { runtimeConfig } from '../dist/common/config/config.js'
@@ -20,7 +20,7 @@ async function request(path, user, body, expected=body?201:200, method=body?'POS
   return data
 }
 
-test('provider verification, manual overlap, signed retries and replay', async t=>{
+test('Lichess verification, participant checks, manual overlap and duplicate imports', async t=>{
   const config = runtimeConfig()
   // The provider and realtime fixtures need ten more auth requests from this IP.
   const redis = new RedisService(config)
@@ -33,19 +33,11 @@ test('provider verification, manual overlap, signed retries and replay', async t
   }
   const db = new PrismaService(config)
   const ids = []
-  let contestId
   const child = spawn(process.execPath,['--import','./test/lichess.stub.mjs','dist/main.js'],{
     env:{...config,PORT:'4318',WEB_ORIGIN:'http://localhost:4173'},stdio:['ignore','ignore','inherit'],
   })
   t.after(async ()=>{
     child.kill('SIGKILL')
-    if (contestId) {
-      await db.outbox.deleteMany({where:{aggregate:'contest:'+contestId}})
-      for(const model of [db.verdict,db.attempt,db.member,db.team,db.assignment,db.problem]) {
-        await model.deleteMany({where:{contestId}})
-      }
-      await db.contest.delete({where:{id:contestId}})
-    }
     const userId = {in:ids}
     const reports = await db.report.findMany({where:{reporterId:userId}})
     await db.outbox.deleteMany({where:{aggregate:{in:reports.map(r=>'report:'+r.id)}}})
@@ -67,7 +59,7 @@ test('provider verification, manual overlap, signed retries and replay', async t
     ids.push(id)
     return {id,...await request('/auth/login',null,credentials,200)}
   }
-  const white=await player(), black=await player(), owner=await player()
+  const white=await player(), black=await player(), unrelated=await player()
   const link=async (user,name,expected=201)=>{
     const {url}=await request('/lichess/start',user,{})
     const params=new URL(url).searchParams
@@ -86,8 +78,8 @@ test('provider verification, manual overlap, signed retries and replay', async t
   await ingest(white,'import01',409)
   await link(black,'white',409)
   await link(black,'black')
-  await link(owner,'third')
-  await ingest(owner,'import01',403)
+  await link(unrelated,'third')
+  await ingest(unrelated,'import01',403)
   await ingest(white,'import01',409)
   for(const player of [white,black]) await request('/chess/ladders/BLITZ/join',player,{})
   for(const id of ['casual00','variant0','playing0']) await ingest(white,id,422)
@@ -112,45 +104,4 @@ test('provider verification, manual overlap, signed retries and replay', async t
   await manual(4,{outcome:'WIN'})
   await ingest(white,'import04',409)
   assert.equal((await history()).length,3)
-
-  await db.user.update({where:{id:owner.id},data:{role:'ORGANIZER'}})
-  const draft=await request('/contests',owner,{
-    title:'Webhook',startAt:new Date(Date.now()+60000).toISOString(),problems:[{label:'A',statement:'A'}],
-  })
-  contestId=draft.id
-  const root='/contests/'+contestId
-  const pair=generateKeyPairSync('ed25519')
-  const publicKey=pair.publicKey.export({format:'jwk'}).x
-  await request(root+'/judge-key',white,{publicKey},403,'PUT')
-  await request(root+'/judge-key',owner,{publicKey},200,'PUT')
-  await request(root+'/schedule',owner,{})
-  await request(root+'/join',white,{name:'Solo'})
-  await db.contest.update({where:{id:contestId},data:{startAt:new Date(Date.now()-120000)}})
-  const attempt=await request(root+'/attempts',white,{label:'A',requestId:randomUUID()})
-  const body={contestId,attemptSequence:attempt.sequence,expectedRevision:0,decision:'AC',deliveryId:randomUUID(),signedAt:new Date().toISOString()}
-  const signature=data=>sign(null,Buffer.from(JSON.stringify(data)),pair.privateKey).toString('base64url')
-  const deliver=(data,status=200,sig=signature(data))=>request('/contests/judge/webhook',null,data,status,'POST',{'X-Judge-Signature':sig})
-  await deliver({...body,decision:'WA'},401,signature(body))
-  await deliver({...body,signedAt:new Date(0).toISOString()},401)
-  const [one,two]=await Promise.all([deliver(body),deliver(body)])
-  assert.deepEqual(one,two)
-  await deliver({...body,decision:'WA'},409)
-  await deliver({...body,deliveryId:randomUUID()},409)
-  const board=()=>request(root+'/scoreboard')
-  const solved=await board()
-  assert.equal(solved.rows[0].solved,1)
-  const judge=(decision,expectedRevision)=>request(root+'/attempts/'+attempt.sequence+'/verdicts',owner,{decision,expectedRevision})
-  await judge('WA',1)
-  assert.equal((await board()).rows[0].solved,0)
-  assert.deepEqual(await deliver({...body,signedAt:new Date().toISOString()}),one)
-  await judge('AC',2)
-  assert.deepEqual((await board()).rows,solved.rows)
-  assert.deepEqual((await request(root+'/replay',owner)).rows,solved.rows)
-  assert.equal(await db.verdict.count({where:{contestId}}),3)
-  const replacement=generateKeyPairSync('ed25519')
-  const nextKey=replacement.publicKey.export({format:'jwk'}).x
-  await request(root+'/judge-key',owner,{publicKey:nextKey},200,'PUT')
-  await deliver(body,401)
-  await request(root+'/judge-key',owner,{publicKey:null},200,'PUT')
-  await deliver(body,401,sign(null,Buffer.from(JSON.stringify(body)),replacement.privateKey).toString('base64url'))
 })

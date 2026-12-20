@@ -1,5 +1,4 @@
 import { Operations } from './common/operations'
-import { EliminationModule } from './elimination/elimination.module'
 import { Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { JwtModule } from '@nestjs/jwt'
@@ -10,18 +9,15 @@ import { AuthService } from './auth/auth.service'
 import { UsersController } from './users/users.controller'
 import { PrismaModule } from './common/prisma/prisma.module'
 import { ChessModule } from './chess/chess.module'
-import { ContestsModule } from './contests/contests.module'
 import { RedisModule } from './common/redis/redis.module'
 import { Rooms, Tickets } from './realtime/rooms'
 import { Delivery } from './jobs/delivery'
 
 @Module({
   imports: [
-    EliminationModule,
     ConfigModule,
     PrismaModule,
     ChessModule,
-    ContestsModule,
     RedisModule,
     JwtModule.registerAsync({
       imports: [ConfigModule],

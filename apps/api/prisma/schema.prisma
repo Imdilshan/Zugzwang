@@ -10,13 +10,10 @@ datasource db {
 
 enum Role {
   PLAYER
-  ORGANIZER
   ADMIN
 }
 
 model User {
-  seriesOwned  Elimination[]
-  entries      Entrant[]
   lichessId    String?      @unique
   id           String       @id @default(uuid()) @db.Uuid
   email        String       @unique
@@ -30,10 +27,6 @@ model User {
   reports      Report[]     @relation("reporter")
   opponents    Report[]     @relation("opponent")
   decisions    Report[]     @relation("resolver")
-  contests     Contest[]
-  assignments  Assignment[]
-  memberships  Member[]
-  verdicts     Verdict[]
 }
 
 model Session {
@@ -161,175 +154,4 @@ model Outbox {
 
   @@unique([aggregate, version])
   @@index([publishedAt, createdAt])
-}
-
-enum ContestState {
-  DRAFT
-  SCHEDULED
-  RUNNING
-  FROZEN
-  ENDED
-  FINALIZED
-}
-
-enum Permission {
-  ORGANIZER
-  JUDGE
-}
-
-enum Decision {
-  PENDING
-  AC
-  WA
-  TLE
-  MLE
-  RTE
-  CE
-}
-
-model Contest {
-  judgeKey        String?
-  id              String       @id @default(uuid()) @db.Uuid
-  ownerId         String       @db.Uuid
-  owner           User         @relation(fields: [ownerId], references: [id])
-  title           String
-  startAt         DateTime     @db.Timestamptz(3)
-  endAt           DateTime     @db.Timestamptz(3)
-  freezeAt        DateTime?    @db.Timestamptz(3)
-  revealAt        DateTime?    @db.Timestamptz(3)
-  state           ContestState @default(DRAFT)
-  sequence        Int          @default(0)
-  scheduleVersion Int          @default(0)
-  assignments     Assignment[]
-  teams           Team[]
-  problems        Problem[]
-
-  @@index([startAt])
-}
-
-model Assignment {
-  contestId  String     @db.Uuid
-  userId     String     @db.Uuid
-  permission Permission
-  contest    Contest    @relation(fields: [contestId], references: [id])
-  user       User       @relation(fields: [userId], references: [id])
-
-  @@id([contestId, userId])
-}
-
-model Team {
-  contestId String   @db.Uuid
-  id        String   @default(uuid()) @db.Uuid
-  name      String
-  contest   Contest  @relation(fields: [contestId], references: [id])
-  members   Member[]
-
-  @@id([contestId, id])
-  @@unique([contestId, name])
-}
-
-model Member {
-  contestId String    @db.Uuid
-  userId    String    @db.Uuid
-  teamId    String    @db.Uuid
-  team      Team      @relation(fields: [contestId, teamId], references: [contestId, id])
-  user      User      @relation(fields: [userId], references: [id])
-  attempts  Attempt[]
-
-  @@id([contestId, userId])
-  @@unique([contestId, teamId, userId])
-}
-
-model Problem {
-  contestId String    @db.Uuid
-  label     String
-  statement String
-  contest   Contest   @relation(fields: [contestId], references: [id])
-  attempts  Attempt[]
-
-  @@id([contestId, label])
-}
-
-model Attempt {
-  contestId  String    @db.Uuid
-  sequence   Int
-  actorId    String    @db.Uuid
-  teamId     String    @db.Uuid
-  label      String
-  requestId  String    @db.Uuid
-  recordedAt DateTime  @db.Timestamptz(3)
-  note       String?
-  link       String?
-  member     Member    @relation(fields: [contestId, teamId, actorId], references: [contestId, teamId, userId])
-  problem    Problem   @relation(fields: [contestId, label], references: [contestId, label])
-  verdicts   Verdict[]
-
-  @@id([contestId, sequence])
-  @@unique([contestId, actorId, requestId])
-}
-
-model Verdict {
-  contestId       String   @db.Uuid
-  sequence        Int
-  attemptSequence Int
-  revision        Int
-  actorId         String   @db.Uuid
-  actor           User     @relation(fields: [actorId], references: [id])
-  decision        Decision
-  recordedAt      DateTime @db.Timestamptz(3)
-  source          String
-  deliveryId      String?  @unique
-  attempt         Attempt  @relation(fields: [contestId, attemptSequence], references: [contestId, sequence])
-
-  @@id([contestId, sequence])
-  @@unique([contestId, attemptSequence, revision])
-}
-
-enum EliminationState {
-  SCHEDULED
-  RUNNING
-  WAITING
-  FINISHED
-}
-
-model Elimination {
-  id              String           @id @default(uuid()) @db.Uuid
-  ownerId         String           @db.Uuid
-  owner           User             @relation(fields: [ownerId], references: [id])
-  title           String
-  startAt         DateTime         @db.Timestamptz(3)
-  roundMinutes    Int
-  placementPoints Int[]
-  killPoints      Int
-  cutPercent      Int
-  state           EliminationState @default(SCHEDULED)
-  round           Int              @default(0)
-  deadline        DateTime?        @db.Timestamptz(3)
-  version         Int              @default(0)
-  entrants        Entrant[]
-  sheets          RoundSheet[]
-
-  @@index([startAt, id])
-  @@index([deadline])
-}
-
-model Entrant {
-  seriesId       String      @db.Uuid
-  series         Elimination @relation(fields: [seriesId], references: [id])
-  userId         String      @db.Uuid
-  user           User        @relation(fields: [userId], references: [id])
-  eliminatedIn   Int?
-
-  @@id([seriesId, userId])
-}
-
-model RoundSheet {
-  seriesId    String      @db.Uuid
-  series      Elimination @relation(fields: [seriesId], references: [id])
-  round       Int
-  results     Json
-  submittedAt DateTime    @default(now()) @db.Timestamptz(3)
-  closedAt    DateTime?   @db.Timestamptz(3)
-
-  @@id([seriesId, round])
 }

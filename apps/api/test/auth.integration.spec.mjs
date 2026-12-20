@@ -67,8 +67,6 @@ test('accounts, RBAC, session isolation, replay, expiry and throttling', async t
   assert.equal((await me(a.access)).data.id, ids[0])
   const adminPath = '/users/' + ids[1]
   await request(adminPath, 403, a)
-  await db.user.update({ where: { id: ids[0] }, data: { role: 'ORGANIZER' } })
-  await request(adminPath, 403, a)
   await db.user.update({ where: { id: ids[0] }, data: { role: 'ADMIN' } })
   await request(adminPath, 200, a)
   const sessions = await request('/auth/sessions', 200, a)
