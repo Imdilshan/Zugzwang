@@ -2,7 +2,7 @@ import { Lichess } from '../chess/Lichess'
 import { api, date, forget, login, useData, type User } from '../../api'
 import { Form, Status } from '../../ui'
 
-export function Auth({register, done}: {register:boolean, done:(user:User)=>void}) {
+export function Auth({register, done, switchTo}: {register:boolean, switchTo?:string, done:(user:User)=>void}) {
   return <section className="compact"><h1>{register ? 'Create account' : 'Log in'}</h1>
     <Form label={register ? 'Sign up' : 'Log in'} submit={async ({email,password,handle}) => {
       if (register) await api('/auth/register', { email,password,handle })
@@ -13,7 +13,7 @@ export function Auth({register, done}: {register:boolean, done:(user:User)=>void
       <label>Email<input type="email" name="email" autoComplete="email" required /></label>
       <label>Password<input type="password" name="password" required minLength={15} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} />15–128 characters</label>
     </Form>
-    <a href={register ? '#login' : '#register'}>{register ? 'Already registered? Log in' : 'Create an account'}</a></section>
+    <a href={switchTo ?? (register ? '#login' : '#register')}>{register ? 'Already registered? Log in' : 'Create an account'}</a></section>
 }
 
 export function Account({user}:{user:User}) {

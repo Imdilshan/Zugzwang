@@ -11,3 +11,8 @@ Keep original phase identifiers for links to historical work. Each row describes
 | P5 | Provide ladders, profiles, history graphs, account controls, game reports and the admin dispute queue | Players can complete the manual game flow and spectators can follow public ratings. |
 | P6 | Measure health, abuse controls and load performance | Run the full [chess benchmark](load-test.md) and record results against the [targets](prd.md#success-metrics). |
 | P7 | Link Lichess accounts and sync rated standard games automatically | Verify ownership, pagination, external ratings, later linking, deduplication, manual overlap and the shared rating transaction. |
+| P9 | Private chess leagues, invitations and membership | Owners create leagues, manage links and remove players. Members can join and leave. Tests verify private rosters, permissions, expiry and concurrent joins. |
+| P10 | League-specific Glicko-2 ratings and live standings | Agree on game eligibility first. Confirm ratings stay independent and live standings are visible only to members. |
+| P11 | Seasons, championships and archived standings | Confirm the season rules, settle each season once and preserve its standings. |
+| P12 | Challenges, rivalries and community analytics | Members can arrange games and view results derived from verified league games. |
+| P13 | Divisions, promotion and relegation | Confirm placement rules and verify deterministic movement at season boundaries. |

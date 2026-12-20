@@ -1,3 +1,5 @@
+import { LeaguesService } from './leagues/leagues.service'
+import { LeaguesController } from './leagues/leagues.controller'
 import { Operations } from './common/operations'
 import { Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
@@ -29,7 +31,7 @@ import { Delivery } from './jobs/delivery'
       }),
     }),
   ],
-  controllers: [Operations, AuthController, UsersController, Tickets],
-  providers: [AuthService, AccessGuard, Rooms, Delivery, { provide: APP_GUARD, useExisting: AccessGuard }],
+  controllers: [LeaguesController, Operations, AuthController, UsersController, Tickets],
+  providers: [LeaguesService, AuthService, AccessGuard, Rooms, Delivery, { provide: APP_GUARD, useExisting: AccessGuard }],
 })
 export class AppModule {}

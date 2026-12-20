@@ -41,3 +41,11 @@ A verified game updates the public ladder. Reconnecting clients recover a curren
 ## Success metrics
 
 Require exactly one history entry per rated local participant per game, including after concurrent retries. Target 500 spectators and 100 HTTP requests per second for ten minutes with 90% reads. Keep p95 below 250 ms for reads, 500 ms for writes and one second from commit to visible rating update. Target fewer than 1% failed requests. See the [load test](load-test.md).
+
+## Private chess leagues
+
+A player can create a league and becomes its owner and first member. Ownership applies to that league alone. A player can join multiple leagues. There is no public directory. Only members can read the roster, which shows handles, join dates and ownership.
+
+The owner can create, replace or revoke one reusable seven-day invitation link. A signed-in recipient can preview the name and owner before explicitly joining. Joining twice creates one membership. Invalid, expired or revoked invitations cannot grant access. Members can leave. Owners remain members and can remove others, revoking the current invitation in the same operation.
+
+P9 membership does not change global ratings or expose private reports. League-specific competition starts in P10.

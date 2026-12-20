@@ -29,6 +29,10 @@ docker compose up --build --wait
 
 Open [Zugzwang](http://localhost:4173) or [Swagger](http://localhost:3000/docs). The API applies migrations at startup. The Compose web service uses Vite preview with same-origin API and socket proxies for local use. New accounts are players.
 
+## Private leagues
+
+Open [Leagues](http://localhost:4173/#leagues), create a league and select **Create invite link**. Copy the link before leaving the page. You can replace it at any time. Anyone with the link can sign in and join for seven days. Removing a member revokes the active link. Ratings currently remain global.
+
 ## Verify
 
 Use Node 22 and npm for the workspace checks. Run integration tests against an isolated Compose database and Redis instance. The tests create accounts, exercise concurrent writes and remove test data.

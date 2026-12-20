@@ -24,15 +24,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-20 — Implemented and activated Lichess sync. Lint, type checks, six unit tests, both builds and seven Docker integration tests passed. Verified the 300,000 ms BullMQ schedule, the running sync endpoint and the initial account scan with zero eligible games. In a disposable stack, processed a real older game twice with one report and one rating entry. Removed the disposable stack.
 
+2026-12-20 — P9 private leagues implemented. Added private rosters, league creation, invitation preview, join, rotation, revocation, removal and voluntary leave. Lint, type checks, six unit tests, both builds and eight isolated integration tests passed. Repeated the league suite after adding action auditing. Updated the local app in place and verified readiness, anonymous access rejection, the web bundle and the existing Lichess link.
+
 ## In Progress
 
 No active implementation.
 
 ## Next
 
-The ten-minute chess benchmark remains unmeasured.
+Confirm P10 league-specific ratings and live standings, including game eligibility. Global ratings remain unchanged in P9. The ten-minute chess benchmark remains unmeasured.
 
 ## Decisions Made
+
+- 2026-12-20 — P9 uses one reusable seven-day link per private league. Store only its digest and revoke it on owner removal of a member to prevent immediate reentry. Owners stay members. These are initial implementation defaults.
 
 - 2026-12-20 — Approved a 30-day initial sync followed by five-minute scans and manual Sync now. This supersedes individual game selection to limit cherry-picking. Automatically join affected ladders. Use Lichess game-time ratings with estimated RD 110 or 500 for provisional opponents. The provider supplies no historical RD. Keep the five-game daily cap. Later links can add only the missing side within their window. See [provider rules](providers.md).
 
@@ -51,7 +55,7 @@ The ten-minute chess benchmark remains unmeasured.
 
 ## Open Questions
 
-None.
+Should P10 count only verified games played while both participants belong to the same league?
 
 ## Known Issues
 

@@ -86,3 +86,11 @@ Listen for `changed` with room and version. Treat versions as opaque equality to
 - Metrics require an active admin session. Scrape each instance separately with a bearer token. Request counters use HTTP status only. Histograms report duration and outbox creation to completed projection in seconds. A replay of old events increases the projection histogram. The [load test](load-test.md) separately measures commit to subscriber visibility.
 - Redis fixed windows last 60,000 ms from the first request. Authentication allows 60 requests per source IP and 10 per normalized email. Outside auth, authenticated writes allow 120 per account. Report submissions have a further 20 per account limit. Invalid submissions count. Socket subscription attempts allow 60 per connection per minute, including invalid requests. The existing 20-room cap applies independently. These are initial operational limits. The local web proxy shares its source IP across users.
 - Rating deletion, handle changes and account disable or re-enable trigger an outbox event in PostgreSQL using the same advisory lock as normal ladder writes. A stale Redis generation cannot satisfy a newer database version. Normal joins and rating changes keep producing application events.
+
+## Private leagues
+
+All league routes require a current session. POST and GET /leagues create and list the caller’s leagues. GET /leagues/{id} filters by membership before returning a paginated roster. League.ownerId is independent of global roles. Creating the League and its first LeagueMember is one nested write. A composite primary key on leagueId and userId prevents duplicate membership.
+
+POST /leagues/{id}/invite generates a random 256-bit token, replacing the prior SHA-256 digest and expiry. DELETE revokes it. The raw value is returned once. Share it in a URL fragment. The client posts it in the body to /leagues/preview or /leagues/join. The preview returns only the league name and owner handle. Joining checks expiry against PostgreSQL time and locks the same League row as replacement, revocation and membership changes.
+
+DELETE /leagues/{id}/members/{userId} permits self-removal or removal by the league owner. The owner cannot leave. Owner-initiated removal also clears the invite so the removed player cannot reuse it. Membership changes have no rating side effects.

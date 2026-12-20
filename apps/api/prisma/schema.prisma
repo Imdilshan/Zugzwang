@@ -14,6 +14,8 @@ enum Role {
 }
 
 model User {
+  ownedLeagues League[]
+  memberships  LeagueMember[]
   syncSince    DateTime?    @db.Timestamptz(3)
   syncedAt     DateTime?    @db.Timestamptz(3)
   syncSkipped  Int          @default(0)
@@ -161,4 +163,28 @@ model Outbox {
 
   @@unique([aggregate, version])
   @@index([publishedAt, createdAt])
+}
+
+model League {
+  id           String         @id @default(uuid()) @db.Uuid
+  name         String         @db.VarChar(80)
+  ownerId      String         @db.Uuid
+  owner        User           @relation(fields: [ownerId], references: [id])
+  createdAt    DateTime       @default(now()) @db.Timestamptz(3)
+  inviteHash   String?        @unique
+  inviteExpiry DateTime?      @db.Timestamptz(3)
+  members      LeagueMember[]
+
+  @@index([ownerId])
+}
+
+model LeagueMember {
+  leagueId String   @db.Uuid
+  userId   String   @db.Uuid
+  joinedAt DateTime @default(now()) @db.Timestamptz(3)
+  league   League   @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@id([leagueId, userId])
+  @@index([userId, joinedAt])
 }
