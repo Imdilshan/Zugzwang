@@ -145,3 +145,12 @@ Place unit specs beside pure modules and reusable component CSS beside its compo
 ## P7 integrations
 
 [Provider contracts](providers.md) describe the user flows, signing, error handling, source references and retry semantics. User.lichessId is nullable and unique. Contest.judgeKey stores only an Ed25519 public key. Report.sourceId and Verdict.deliveryId retain the original unique constraints. Provider imports implement ResultSource and enter the same transactional ReportsService as manual games. ExternalJudge implements VerdictSource and uses the same contest lock and revision log as human judges. The active key is checked again inside the locked transaction.
+
+## Elimination rounds
+
+Elimination stores locked scoring settings, a round number, a database deadline, lifecycle state and an event version. Entrant has one row per series and user with an optional elimination round. RoundSheet is unique per series and round. The immutable result array is stored separately from its settlement timestamp.
+
+- GET `/eliminations` lists public series with skip and take pagination. GET `/eliminations/{id}` returns the roster, current state, last settled standings and winner. GET `/eliminations/{id}/replay` scores only closed sheets against the original roster. It derives survivors without reading elimination flags.
+- Organizer POST `/eliminations` takes title, startAt, roundMinutes and optional placementPoints, killPoints and cutPercent. Registration opens immediately. Authenticated POST `/eliminations/{id}/join` is idempotent and checks database time. Only the owner can POST `/eliminations/{id}/rounds/{round}/results` with a results array of userId, placement and kills. Reordering the same sheet is a safe retry.
+- The contest clock uses BullMQ jobs keyed by series, round and deadline. Round zero opens play. Committed outbox events schedule deadlines, and startup plus ten-second reconciliation recovers missing jobs. A database row lock serializes transitions, registration and submissions. Stale round numbers and premature jobs do nothing. A missing sheet moves RUNNING to WAITING. Settlement closes the sheet, records cuts, starts the next round or marks FINISHED, and publishes an outbox event in the same transaction.
+- Spectators subscribe with type elimination and the series id. The room name is `elimination:{id}`. Changes carry only the room and version. Snapshot, HTTP and replay never include early result rows. The standings are small enough to score from the latest closed PostgreSQL sheet without a second mutable leaderboard.

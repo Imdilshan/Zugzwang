@@ -24,15 +24,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-19 — P7 completed. Added Lichess PKCE linking, participant-verified game imports, manual overlap handling, signed Ed25519 verdict delivery, organizer key rotation and [provider documentation](providers.md). Verified the live public export of q7ZvsdUF and checked cancellation and URL cleanup in Chrome. OAuth exchange and identity lookup used test fixtures. Lint, typecheck, builds, nine unit tests and eight integration tests passed. Verified signature rejection, duplicate deliveries, rejudging, key rotation, replay, overlapping reports and atomic rating changes. Removed the isolated Compose project.
 
+2026-12-20 — P8 completed. Added scheduled elimination series, owner-only result sheets, live public rooms, atomic round cuts and winner replay. Lint, typecheck, builds, 12 unit tests and nine integration tests passed. Reran the elimination integration test after making failed jobs removable for reconciliation. Verified two browser registrations, early result privacy, a 10-point tie resolved by placement, replay and mobile spectator view. Advanced the disposable series start for browser verification. Removed the isolated stack.
+
 ## In Progress
 
-Awaiting a decision on optional P8. Hosted GitHub Actions execution remains unverified.
+No active phase. Hosted GitHub Actions execution remains unverified.
 
 ## Next
 
-Confirm P8 scoring, cut rules and tie handling before starting elimination rounds.
+All planned phases through P8 are implemented.
 
 ## Decisions Made
+
+- 2026-12-20 — Approved configurable placement points 10/6/5/4/3/2/1/1, one point per kill, a 25% cut rounded up with one guaranteed survivor, better placement as tiebreaker and per-round resets. Wait for complete results. Bound each series to 512 entrants for single-request result submission. Lock each complete sheet on receipt for deterministic replay.
 
 - 2026-12-19 — Use a one-to-one Lichess link and explicit imports by game ID. No persistent provider token is needed for public exports. Use lastMoveAt for matching and pair limits. Since no judge vendor was specified, use per-contest Ed25519 public keys so signing secrets remain with the judge. Keep the original auth limit during integration tests by waiting for its window when needed.
 
@@ -58,7 +62,7 @@ Confirm P8 scoring, cut rules and tie handling before starting elimination round
 
 ## Open Questions
 
-Define elimination weights, rounding and cutoff ties before P8.
+No outstanding P8 rules.
 
 ## Known Issues
 

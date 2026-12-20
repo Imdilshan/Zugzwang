@@ -15,6 +15,8 @@ enum Role {
 }
 
 model User {
+  seriesOwned  Elimination[]
+  entries      Entrant[]
   lichessId    String?      @unique
   id           String       @id @default(uuid()) @db.Uuid
   email        String       @unique
@@ -281,4 +283,53 @@ model Verdict {
 
   @@id([contestId, sequence])
   @@unique([contestId, attemptSequence, revision])
+}
+
+enum EliminationState {
+  SCHEDULED
+  RUNNING
+  WAITING
+  FINISHED
+}
+
+model Elimination {
+  id              String           @id @default(uuid()) @db.Uuid
+  ownerId         String           @db.Uuid
+  owner           User             @relation(fields: [ownerId], references: [id])
+  title           String
+  startAt         DateTime         @db.Timestamptz(3)
+  roundMinutes    Int
+  placementPoints Int[]
+  killPoints      Int
+  cutPercent      Int
+  state           EliminationState @default(SCHEDULED)
+  round           Int              @default(0)
+  deadline        DateTime?        @db.Timestamptz(3)
+  version         Int              @default(0)
+  entrants        Entrant[]
+  sheets          RoundSheet[]
+
+  @@index([startAt, id])
+  @@index([deadline])
+}
+
+model Entrant {
+  seriesId       String      @db.Uuid
+  series         Elimination @relation(fields: [seriesId], references: [id])
+  userId         String      @db.Uuid
+  user           User        @relation(fields: [userId], references: [id])
+  eliminatedIn   Int?
+
+  @@id([seriesId, userId])
+}
+
+model RoundSheet {
+  seriesId    String      @db.Uuid
+  series      Elimination @relation(fields: [seriesId], references: [id])
+  round       Int
+  results     Json
+  submittedAt DateTime    @default(now()) @db.Timestamptz(3)
+  closedAt    DateTime?   @db.Timestamptz(3)
+
+  @@id([seriesId, round])
 }

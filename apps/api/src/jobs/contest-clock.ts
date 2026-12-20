@@ -1,3 +1,4 @@
+import { EliminationService } from '../elimination/elimination.service'
 import { Injectable, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
 import { Queue, Worker } from 'bullmq'
 import type Redis from 'ioredis'
@@ -19,14 +20,16 @@ export class ContestClock implements OnApplicationBootstrap, OnModuleDestroy {
   private timer?: NodeJS.Timeout
   private syncing = false
 
-  constructor(private db: PrismaService, private redis: RedisService, private lifecycle: Lifecycle) {}
+  constructor(private db: PrismaService, private redis: RedisService, private lifecycle: Lifecycle,
+    private eliminations: EliminationService) {}
 
   async onApplicationBootstrap() {
     this.queue = new Queue('contest-clock', { connection: this.redis.client })
     this.connection = this.redis.client.duplicate({ maxRetriesPerRequest: null })
     this.worker = new Worker('contest-clock', async job => {
       const { id, version } = tick.parse(job.data)
-      await this.lifecycle.advance(id, undefined, version)
+      if (job.name === 'elimination') await this.eliminations.tick(id, version)
+      else await this.lifecycle.advance(id, undefined, version)
     }, { connection: this.connection })
     this.worker.on('failed', (job, error) => {
       jobFailure('contest')
@@ -56,6 +59,16 @@ export class ContestClock implements OnApplicationBootstrap, OnModuleDestroy {
     }
   }
 
+  async scheduleRound(id: string) {
+    const series = await this.db.elimination.findUnique({where:{id},select:{round:true,deadline:true}})
+    if (!series?.deadline) return
+    const time = series.deadline.getTime()
+    await this.queue.add('elimination', {id,version:series.round}, {
+      // Retained failed jobs would block reconciliation from reusing the same deadline ID.
+      ...options, removeOnFail:true, jobId:['elimination',id,series.round,time].join('-'), delay:Math.max(0,time-Date.now()),
+    })
+  }
+
   private async reconcile() {
     if (this.syncing) return
     this.syncing = true
@@ -65,6 +78,8 @@ export class ContestClock implements OnApplicationBootstrap, OnModuleDestroy {
         select: { id: true },
       })
       for (const { id } of active) await this.schedule(id)
+      const rounds = await this.db.elimination.findMany({where:{deadline:{not:null}},select:{id:true}})
+      for (const { id } of rounds) await this.scheduleRound(id)
     } catch (error) {
       log.error({ type: (error as Error).name }, 'Contest reconciliation failed')
     } finally {

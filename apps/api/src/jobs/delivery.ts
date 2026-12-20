@@ -91,6 +91,11 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
     if (kind === 'ladder') {
       const result = await this.ladders.snapshot(z.enum(Category).parse(id), 0, 100, true)
       if (result.applied) await this.notify(aggregate, String(result.version))
+    } else if (kind === 'elimination') {
+      const series = await this.db.elimination.findUnique({where:{id},select:{version:true}})
+      if (!series) return
+      await this.clock.scheduleRound(id)
+      await this.notify(aggregate,String(series.version))
     } else if (kind === 'contest') {
       const contest = await this.db.contest.findUnique({ where: { id }, select: { state: true } })
       if (!contest || contest.state === 'DRAFT') return

@@ -6,6 +6,7 @@ import { Account, Auth } from './features/auth/Account'
 import { Ladder, Profile, control } from './features/chess/Ladders'
 import { Games, Report } from './features/chess/Reports'
 import { Contests, Detail } from './features/contests/Contests'
+import { Eliminations, SeriesView } from './features/elimination/Eliminations'
 import { Editor } from './features/contests/Staff'
 import './styles/tokens.css'
 import './styles/app.css'
@@ -36,6 +37,8 @@ function App() {
   function screen() {
     if(loading) return <p>Loading…</p>
     if(error) return <section role="alert">{error}<button onClick={()=>location.reload()}>Retry</button></section>
+    if(page==='eliminations') return /^[a-f0-9-]{36}$/.test(id)
+      ? <SeriesView user={user} id={id}/> : <Eliminations user={user}/>
     if(page==='contests') return <Contests user={user} filter={id}/>
     if(page==='profile' && /^[a-f0-9-]{36}$/.test(id))
       return <Profile user={user} id={id} category={control(handle)[0].toUpperCase()}/>
@@ -63,6 +66,7 @@ function App() {
       <nav aria-label="Main">
         <a className={!contests&&!games&&['','ladders','profile'].includes(page)?'active':''} href="#ladders">Ladders</a>
         <a className={contests?'active':''} href="#contests">Contests</a>
+        <a className={page==='eliminations'?'active':''} href="#eliminations">Eliminations</a>
         <a className={games?'active':''} href="#games">My games</a>
         {user?.role==='ADMIN' && <a href="#admin">Disputes</a>}
       </nav>

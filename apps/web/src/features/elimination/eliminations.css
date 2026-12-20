@@ -1,0 +1,7 @@
+.survivors { border-top: var(--space-1) solid var(--accent); }
+.field-strip { display: flex; gap: min(var(--space-1), 0.1%); height: var(--space-4); }
+.field-strip span { flex: 1; background: var(--line); }
+.field-strip .alive { background: var(--accent); }
+.entrant { display: grid; align-items: center; grid-template-columns: 2fr 1fr 1fr; gap: var(--space-3); }
+.entrant label { min-width: 0; }
+.cut-line > * { border-top: 1px dashed var(--danger); }

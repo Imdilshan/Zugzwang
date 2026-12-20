@@ -1,4 +1,5 @@
 import { Operations } from './common/operations'
+import { EliminationModule } from './elimination/elimination.module'
 import { Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { JwtModule } from '@nestjs/jwt'
@@ -16,6 +17,7 @@ import { Delivery } from './jobs/delivery'
 
 @Module({
   imports: [
+    EliminationModule,
     ConfigModule,
     PrismaModule,
     ChessModule,

@@ -1,4 +1,5 @@
 import { ExternalJudge, JudgeController } from './webhook'
+import { EliminationModule } from '../elimination/elimination.module'
 import { Module } from '@nestjs/common'
 import { RedisModule } from '../common/redis/redis.module'
 import { ContestClock } from '../jobs/contest-clock'
@@ -11,7 +12,7 @@ import { ContestsController, PublicContestsController } from './contests.control
 import { ContestsService } from './contests.service'
 
 @Module({
-  imports: [PrismaModule, RedisModule],
+  imports: [EliminationModule, PrismaModule, RedisModule],
   controllers: [JudgeController, ContestsController, PublicContestsController],
   providers: [ExternalJudge, ContestStore, ContestsService, AttemptsService, ManualVerdict, ScoreboardService, Lifecycle, ContestClock],
   exports: [ScoreboardService, ContestClock],

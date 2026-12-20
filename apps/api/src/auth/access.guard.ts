@@ -50,7 +50,7 @@ export class AccessGuard implements CanActivate {
     if (!bearer) throw new UnauthorizedException()
     const { sub, sid, role } = await this.authenticate(bearer[1])
     const route = req.route?.path
-    if (route && (/^\/contests(\/|$)/.test(route) || route.endsWith('/resolve') || route.endsWith('/disputes'))) {
+    if (route && (/^\/contests(\/|$)/.test(route) || route.startsWith('/eliminations') || route.endsWith('/resolve') || route.endsWith('/disputes'))) {
       const target = z.uuid().safeParse((req as Request & { params?: { id?: string } }).params?.id)
       req.audit = { actor: sub, target: target.data }
     }
