@@ -26,15 +26,19 @@ After every task, update this file before replying. Move finished work to Comple
 
 2026-12-20 — P9 private leagues implemented. Added private rosters, league creation, invitation preview, join, rotation, revocation, removal and voluntary leave. Lint, type checks, six unit tests, both builds and eight isolated integration tests passed. Repeated the league suite after adding action auditing. Updated the local app in place and verified readiness, anonymous access rejection, the web bundle and the existing Lichess link.
 
+2026-12-20 — P10 independent Glicko-2 league standings are live locally. Added interval-based eligibility, league history, versioned rank caching and private Socket.IO updates. Lint, type checks, builds, six unit tests and all eight integration tests passed. Covered two leagues, pre-join games, membership gaps, delayed confirmation, simultaneous retries, Lichess sync and HTTP/socket authorization. Checked readiness, the served bundle, 401 on anonymous standings and preservation of the existing Lichess link.
+
 ## In Progress
 
 No active implementation.
 
 ## Next
 
-Confirm P10 league-specific ratings and live standings, including game eligibility. Global ratings remain unchanged in P9. The ten-minute chess benchmark remains unmeasured.
+Confirm P11 seasons, championships and archived standings before implementation. Global ratings remain unchanged in P9. The ten-minute chess benchmark remains unmeasured.
 
 ## Decisions Made
+
+- 2026-12-20 — P10 uses independent 1500 starts per league and time control. Eligibility uses recorded finish time in every shared league so verification delays do not change which competitions count. Retain departed players’ ratings for rejoining. Current members alone can read standings.
 
 - 2026-12-20 — P9 uses one reusable seven-day link per private league. Store only its digest and revoke it on owner removal of a member to prevent immediate reentry. Owners stay members. These are initial implementation defaults.
 
@@ -55,7 +59,7 @@ Confirm P10 league-specific ratings and live standings, including game eligibili
 
 ## Open Questions
 
-Should P10 count only verified games played while both participants belong to the same league?
+P11 season timing, resets and championship rules remain undecided.
 
 ## Known Issues
 

@@ -38,8 +38,8 @@ function App() {
     if(page==='profile' && /^[a-f0-9-]{36}$/.test(id))
       return <Profile user={user} id={id} category={control(handle)[0].toUpperCase()}/>
     if(!user && league) {
-      const base=page==='invite'?'invite/'+id:page==='leagues'&&id&&id!=='register'?'leagues/'+id:page
-      const register=handle==='register'||id==='register'
+      const base=route.replace(/\/register$/, '')
+      const register=route.endsWith('/register')
       return <Auth register={register} switchTo={'#'+base+(register?'':'/register')} done={u=>{
         set(u)
         location.replace('#'+base)
@@ -55,7 +55,7 @@ function App() {
     if(user){
       if(page==='invite') return <Invitation token={id}/>
       if(page==='new-league') return <NewLeague/>
-      if(page==='leagues') return /^[a-f0-9-]{36}$/.test(id) ? <Roster id={id} user={user}/> : <Leagues user={user}/>
+      if(page==='leagues') return /^[a-f0-9-]{36}$/.test(id) ? <Roster id={id} user={user} category={control(handle)[0].toUpperCase()}/> : <Leagues user={user}/>
       if(page==='account') return <>{linkError && <p role="alert">{linkError}</p>}<Account user={user}/></>
       if(page==='report') return <Report category={category} opponent={handle}/>
       if(page==='games'||(page==='admin' && user.role==='ADMIN')) return <Games user={user} admin={page==='admin'}/>

@@ -1,3 +1,4 @@
+import { Standings } from './leagues/standings'
 import { LeaguesService } from './leagues/leagues.service'
 import { LeaguesController } from './leagues/leagues.controller'
 import { Operations } from './common/operations'
@@ -32,6 +33,6 @@ import { Delivery } from './jobs/delivery'
     }),
   ],
   controllers: [LeaguesController, Operations, AuthController, UsersController, Tickets],
-  providers: [LeaguesService, AuthService, AccessGuard, Rooms, Delivery, { provide: APP_GUARD, useExisting: AccessGuard }],
+  providers: [Standings, LeaguesService, AuthService, AccessGuard, Rooms, Delivery, { provide: APP_GUARD, useExisting: AccessGuard }],
 })
 export class AppModule {}

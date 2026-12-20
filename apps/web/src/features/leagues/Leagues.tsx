@@ -1,6 +1,7 @@
+import { control, Tabs, type Player } from '../chess/Ladders'
 import { useEffect, useState } from 'react'
-import { api, date, now, useData, type User } from '../../api'
-import { Form, Pager, pages, Status } from '../../ui'
+import { api, date, now, useData, useUpdates, type User } from '../../api'
+import { Form, Live, Pager, pages, Status } from '../../ui'
 
 type League = {id:string,name:string,ownerId:string,_count:{members:number}}
 type Details = League & {
@@ -22,7 +23,7 @@ export function Leagues({user}:{user:User}) {
         data.map(l=><div className="split problem" key={l.id}>
           <div><h3><a href={'#leagues/'+l.id}>{l.name}</a></h3>
             <p>{l.ownerId===user.id?'Owner':'Member'} · {l._count.members} {l._count.members===1?'player':'players'}</p></div>
-          <a href={'#leagues/'+l.id}>View league →</a>
+          <a href={'#leagues/'+l.id}>View standings →</a>
         </div>)}
       <Pager skip={skip} set={set} count={data?.length??0}/>
     </section>
@@ -58,8 +59,30 @@ export function Invitation({token}:{token:string}) {
   </section>
 }
 
-export function Roster({id,user}:{id:string,user:User}) {
-  const [version,refresh]=useState(0)
+function LeagueBoard({id,category,live,version,user}:{id:string,category:string,live:boolean,version:number,user:User}) {
+  const [skip,set]=useState(0)
+  const {data,error}=useData<Player[]>(pages('/leagues/'+id+'/standings/'+category,skip),version)
+  return <>
+    <Tabs prefix={'#leagues/'+id+'/'} category={category}/>
+    <section className="ranking">
+      <div className="split"><h2>{control(category)[0]} standings</h2><Live live={live}/></div>
+      <p>Everyone starts at 1500. Only verified games played while both players belonged to this league count. Global ratings are separate.</p>
+      {!data ? <Status error={error}/> : <>
+        <div className="scroll"><table><thead><tr><th>Rank</th><th>Player</th><th>League rating</th><th>Games</th><th>Last update</th></tr></thead>
+        <tbody>{data.map(p=><tr key={p.userId}>
+          <td className={p.rank===1?'gold':''}>{p.rank}</td>
+          <td>{p.handle}{p.userId===user.id?' (you)':''}</td>
+          <td>{Math.round(p.rating)}{p.provisional && <abbr title="Provisional rating">?</abbr>}</td>
+          <td>{p.version}</td><td>{p.ratedAt?date(p.ratedAt):'—'}</td>
+        </tr>)}</tbody></table></div>
+        <Pager skip={skip} set={set} count={data.length}/>
+      </>}
+    </section>
+  </>
+}
+
+export function Roster({id,user,category}:{id:string,user:User,category:string}) {
+  const {version,live,reload}=useUpdates({type:'league',id})
   const [skip,set]=useState(0)
   const [link,show]=useState('')
   const path='/leagues/'+id
@@ -70,11 +93,12 @@ export function Roster({id,user}:{id:string,user:User}) {
   const remove=async (target:string)=>{
     await api(path+'/members/'+target,undefined,'DELETE')
     if(target===user.id) location.hash='leagues'
-    else {show('');refresh(v=>v+1)}
+    else {show('');reload()}
   }
   return <>
     <a href="#leagues">← My leagues</a>
     <div><span className="eyebrow">Private league</span><h1>{data.name}</h1></div>
+    <LeagueBoard id={id} category={category} version={version} live={live} user={user}/>
     <div className="columns"><section><h2>Members · {data._count.members}</h2>
       {data.members.map(m=><div className="split problem" key={m.userId}>
         <div><strong>{m.user.handle}{m.userId===user.id?' (you)':''}</strong>
@@ -95,11 +119,11 @@ export function Roster({id,user}:{id:string,user:User}) {
       <Form secondary={Boolean(active)} label={active?'Replace invite link':'Create invite link'} submit={async ()=>{
         const result=await api<{token:string}>(path+'/invite',{})
         show(location.origin+location.pathname+'#invite/'+result.token)
-        refresh(v=>v+1)
+        reload()
       }}/>
       {active && <Form secondary label="Revoke link" submit={async ()=>{
         await api(path+'/invite',undefined,'DELETE')
-        show('');refresh(v=>v+1)
+        show('');reload()
       }}/>}
     </section> : <section><h2>Your membership</h2>
       <details><summary>Leave league</summary><p>You’ll need a valid invitation to return.</p>

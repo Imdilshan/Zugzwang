@@ -1,3 +1,4 @@
+import { rateSharedLeagues } from '../../leagues/ratings'
 import type { Prisma, Rating, Report } from '../../generated/prisma/client'
 import { DomainError } from '../../common/http'
 import { algorithm, preview, rateGame, type Skill } from '../domain/glicko'
@@ -67,5 +68,6 @@ export async function applyRatings(tx: Prisma.TransactionClient, game: Report, o
     changes.push(change)
   }
   await ladderEvent(tx, category, { reportId: game.id, changes })
+  await rateSharedLeagues(tx, game, ratedAt, whiteScore as 0 | 0.5 | 1)
   return { ratedAt, changes }
 }

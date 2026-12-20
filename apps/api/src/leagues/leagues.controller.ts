@@ -1,4 +1,6 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common'
+import { Standings } from './standings'
+import { Category } from '../generated/prisma/client'
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, ParseEnumPipe, Post, Query, Req } from '@nestjs/common'
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger'
 import { createZodDto } from 'nestjs-zod'
 import { z } from 'zod'
@@ -16,7 +18,7 @@ class Page extends createZodDto(z.strictObject({
 @ApiBearerAuth()
 @Controller('leagues')
 export class LeaguesController {
-  constructor(private leagues: LeaguesService) {}
+  constructor(private leagues: LeaguesService, private standings: Standings) {}
 
   @Post()
   create(@Req() req: AuthRequest, @Body() body: CreateLeague) {
@@ -26,6 +28,12 @@ export class LeaguesController {
   @Get()
   list(@Req() req: AuthRequest, @Query() page: Page) {
     return this.leagues.list(req.userId, page.skip, page.take)
+  }
+
+  @Get(':id/standings/:category')
+  board(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string,
+    @Param('category', new ParseEnumPipe(Category)) category: Category, @Query() page: Page) {
+    return this.standings.board(req.userId, id.toLowerCase(), category, page.skip, page.take)
   }
 
   @Get(':id')

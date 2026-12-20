@@ -26,7 +26,7 @@ const append = `
   redis.call('HSET', KEYS[2], ARGV[1], ARGV[2])
   return 1
 `
-const envelope = z.object({ createdAt: z.iso.datetime(), aggregate: z.string(), kind: z.string(), id: z.uuid(), version: z.int() })
+const envelope = z.object({ payload: z.unknown(), createdAt: z.iso.datetime(), aggregate: z.string(), kind: z.string(), id: z.uuid(), version: z.int() })
 type Entries = [string, string[]][]
 
 @Injectable()
@@ -84,6 +84,13 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async project(aggregate: string) {
     const [kind, id] = aggregate.split(':')
+    if (kind === 'league') {
+      const league = await this.db.league.findUnique({
+        where: { id: z.uuid().parse(id) },
+        select: { version: true, members: { where: { user: { disabledAt: null } }, select: { userId: true } } },
+      })
+      if (league) this.rooms.leagueChanged(aggregate, league.version, league.members.map(m => m.userId))
+    }
     if (kind === 'ladder') {
       const result = await this.ladders.snapshot(z.enum(Category).parse(id), 0, 100, true)
       if (result.applied) await this.notify(aggregate, String(result.version))
@@ -96,6 +103,10 @@ export class Delivery implements OnApplicationBootstrap, OnModuleDestroy {
     for (const [, fields] of entries) {
       const event = envelope.parse(JSON.parse(fields[1]))
       timestamps.push(event.createdAt)
+      if (event.kind === 'league.members' && event.aggregate.startsWith('league:')) {
+        const { removed } = z.object({ removed: z.uuid().optional() }).parse(event.payload)
+        if (removed) this.rooms.changed(event.aggregate + ':' + removed, 'removed')
+      }
       aggregates.add(event.aggregate)
     }
     for (const aggregate of aggregates) await this.project(aggregate)

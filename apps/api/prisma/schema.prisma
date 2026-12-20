@@ -14,6 +14,8 @@ enum Role {
 }
 
 model User {
+  leagueRatings LeagueRating[]
+  pastMemberships LeagueTerm[]
   ownedLeagues League[]
   memberships  LeagueMember[]
   syncSince    DateTime?    @db.Timestamptz(3)
@@ -79,6 +81,7 @@ enum Outcome {
 }
 
 model Report {
+  leagueHistory LeagueHistory[]
   id               String       @id @default(uuid()) @db.Uuid
   reporterId       String       @db.Uuid
   opponentId       String?      @db.Uuid
@@ -166,6 +169,9 @@ model Outbox {
 }
 
 model League {
+  version      Int            @default(0)
+  ratings      LeagueRating[]
+  pastMembers  LeagueTerm[]
   id           String         @id @default(uuid()) @db.Uuid
   name         String         @db.VarChar(80)
   ownerId      String         @db.Uuid
@@ -187,4 +193,49 @@ model LeagueMember {
 
   @@id([leagueId, userId])
   @@index([userId, joinedAt])
+}
+
+model LeagueTerm {
+  id       String   @id @default(uuid()) @db.Uuid
+  leagueId String   @db.Uuid
+  userId   String   @db.Uuid
+  joinedAt DateTime @db.Timestamptz(3)
+  leftAt   DateTime @db.Timestamptz(3)
+  league   League   @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@index([userId, leftAt])
+}
+
+model LeagueRating {
+  leagueId   String   @db.Uuid
+  userId     String   @db.Uuid
+  category   Category
+  rating     Float    @default(1500)
+  rd         Float    @default(500)
+  volatility Float    @default(0.09)
+  ratedAt    DateTime? @db.Timestamptz(3)
+  version    Int      @default(0)
+  league     League   @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id])
+  history    LeagueHistory[]
+
+  @@id([leagueId, userId, category])
+}
+
+model LeagueHistory {
+  leagueId String       @db.Uuid
+  userId   String       @db.Uuid
+  category Category
+  version  Int
+  reportId String       @db.Uuid
+  ratedAt  DateTime     @db.Timestamptz(3)
+  before   Json
+  after    Json
+  algorithm String
+  player   LeagueRating @relation(fields: [leagueId, userId, category], references: [leagueId, userId, category], onDelete: Cascade)
+  report   Report       @relation(fields: [reportId], references: [id])
+
+  @@id([leagueId, userId, category, version])
+  @@unique([leagueId, reportId, userId])
 }

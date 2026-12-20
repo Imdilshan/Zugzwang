@@ -12,13 +12,13 @@ const controls = [
 export function control(category:string) {
   return controls.find(c => c[0].toUpperCase() === category) ?? controls[2]
 }
-function Tabs({category, prefix}:{category:string,prefix:string}) {
+export function Tabs({category, prefix}:{category:string,prefix:string}) {
   return <nav className="tabs" aria-label="Time control">{controls.map(([name,time,,path]) =>
     <a key={name} href={prefix+name.toUpperCase()} aria-current={category===name.toUpperCase() ? 'page' : undefined}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>
       <span>{name}<small>{time}</small></span></a>)}</nav>
 }
-type Player = {userId:string,handle:string,rank:number,rating:number,provisional:boolean,version:number,ratedAt:string}
+export type Player = {userId:string,handle:string,rank:number,rating:number,provisional:boolean,version:number,ratedAt:string}
 export function Ladder({category,user}:{category:string,user?:User}) {
   const [name] = control(category)
   const {version,live,reload} = useUpdates({type:'ladder',category})

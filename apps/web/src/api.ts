@@ -78,7 +78,7 @@ export function useData<T>(path: string, version = 0): {data?:T,error?:string} {
   return result?.path === path ? result : {}
 }
 
-export function useUpdates(room?: {type: 'ladder', category:string}) {
+export function useUpdates(room?: {type: 'ladder', category:string} | {type:'league',id:string}) {
   const [version, update] = useState(0)
   const [live, online] = useState(false)
   const key = JSON.stringify(room)
@@ -100,7 +100,8 @@ export function useUpdates(room?: {type: 'ladder', category:string}) {
     }
     async function connect() {
       try {
-        const token = (await api<{token:string}>('/realtime/ticket')).token
+        if (room?.type==='league') await api('/users/me')
+        const token = room?.type==='league' ? access : (await api<{token:string}>('/realtime/ticket')).token
         if (active) {
           socket.auth = { token }
           socket.connect()

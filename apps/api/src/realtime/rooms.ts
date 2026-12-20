@@ -1,3 +1,4 @@
+import { Standings } from '../leagues/standings'
 import { Controller, Get, Injectable, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { JwtService } from '@nestjs/jwt'
@@ -11,7 +12,10 @@ import { RedisService } from '../common/redis/redis.module'
 import { log } from '../common/http'
 import { Ladders } from '../chess/ladders'
 
-const subscription = z.strictObject({ type: z.literal('ladder'), category: z.enum(Category) })
+const subscription = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('ladder'), category: z.enum(Category) }),
+  z.strictObject({ type: z.literal('league'), id: z.uuid().toLowerCase() }),
+])
 const credentials = z.strictObject({ token: z.string().min(1).max(4096) })
 const guest = z.object({ scope: z.literal('spectator'), exp: z.number() })
 
@@ -38,6 +42,7 @@ export class Rooms implements OnApplicationBootstrap, OnModuleDestroy {
     private auth: AccessGuard,
     private jwt: JwtService,
     private ladders: Ladders,
+    private standings: Standings,
   ) {}
 
   async onApplicationBootstrap() {
@@ -91,13 +96,19 @@ export class Rooms implements OnApplicationBootstrap, OnModuleDestroy {
       const parsed = subscription.safeParse(input)
       if (!parsed.success) return reply({ error: 'INVALID_INPUT' })
       const target = parsed.data
-      const room = 'ladder:' + target.category
+      if (target.type === 'league' && !socket.data.actor) return reply({ error: 'SUBSCRIPTION_DENIED' })
+      const room = target.type === 'league' ? 'league:' + target.id + ':' + socket.data.actor : 'ladder:' + target.category
       if (socket.data.busy || (!socket.rooms.has(room) && socket.rooms.size > 20)) {
         return reply({ error: 'SUBSCRIPTION_LIMIT' })
       }
       socket.data.busy = true
       try {
         await this.identity(socket)
+        if (target.type === 'league') {
+          const version = await this.standings.version(socket.data.actor, target.id)
+          await socket.join(room)
+          return reply({ room, version: String(version) })
+        }
         await socket.join(room)
         const { version, rows } = await this.ladders.snapshot(target.category)
         reply({ room, version: String(version), snapshot: { version, rows } })
@@ -111,6 +122,13 @@ export class Rooms implements OnApplicationBootstrap, OnModuleDestroy {
     socket.on('unsubscribe', room => {
       if (typeof room === 'string' && room !== socket.id && socket.rooms.has(room)) void socket.leave(room)
     })
+  }
+
+  leagueChanged(aggregate: string, version: number, members: string[]) {
+    for (let i = 0; i < members.length; i += 500) {
+      const rooms = members.slice(i, i + 500).map(id => aggregate + ':' + id)
+      this.io.to(rooms).emit('changed', { room: aggregate, version: String(version) })
+    }
   }
 
   changed(room: string, version: string) {

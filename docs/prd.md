@@ -48,4 +48,10 @@ A player can create a league and becomes its owner and first member. Ownership a
 
 The owner can create, replace or revoke one reusable seven-day invitation link. A signed-in recipient can preview the name and owner before explicitly joining. Joining twice creates one membership. Invalid, expired or revoked invitations cannot grant access. Members can leave. Owners remain members and can remove others, revoking the current invitation in the same operation.
 
-P9 membership does not change global ratings or expose private reports. League-specific competition starts in P10.
+Membership does not change global ratings or expose private reports.
+
+## League competition
+
+Every member starts at 1500 with RD 500 and volatility 0.09 in each of five independent league time controls. Use the global Glicko-2 rules and provisional threshold with league-specific inputs. A verified result counts once in every league shared by both players at its recorded finish time. Include join time and exclude departure time. Both manual confirmations and Lichess sync qualify. A single linked participant cannot create a league result against an external opponent.
+
+Approval order determines rating order. Delayed results can update former members’ stored ratings. Only active members can see current standings. Leaving hides the player, rejoining preserves their rating and games during membership gaps do not count. Equal ratings share rank. Changes refresh live standings without exposing league information on public ladders.

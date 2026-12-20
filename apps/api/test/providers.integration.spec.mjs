@@ -41,6 +41,7 @@ test('Lichess verification, participant checks, manual overlap and duplicate imp
     const userId = {in:ids}
     const reports = await db.report.findMany({where:{reporterId:userId}})
     await db.outbox.deleteMany({where:{aggregate:{in:reports.map(r=>'report:'+r.id)}}})
+    await db.league.deleteMany({where:{ownerId:userId}})
     await db.history.deleteMany({where:{userId}})
     await db.report.deleteMany({where:{reporterId:userId}})
     await db.rating.deleteMany({where:{userId}})
@@ -109,6 +110,10 @@ test('Lichess verification, participant checks, manual overlap and duplicate imp
     color:'BLACK',outcome:n===11?'WIN':'LOSS',opponentId:white.id,baseSeconds:300,incrementSeconds:0,
     finishedAt:new Date(Date.now()-600000*n).toISOString(),link:'https://lichess.org/import'+String(n).padStart(2,'0'),
   })
+  const league=await request('/leagues',white,{name:'Provider club'})
+  const invite=await request('/leagues/'+league.id+'/invite',white,{})
+  await request('/leagues/join',black,{token:invite.token})
+  await db.leagueMember.updateMany({where:{leagueId:league.id},data:{joinedAt:new Date(Date.now()-120000)}})
   const pending=await manual(9)
   const confirmed=await manual(10)
   await request('/chess/reports/'+confirmed.id+'/confirm',white,{})
@@ -123,6 +128,9 @@ test('Lichess verification, participant checks, manual overlap and duplicate imp
   assert.equal(all.find(g=>g.id===confirmed.id).sourceId,'lichess:import10')
   assert.equal((await history()).length,7)
   assert.equal((await request('/chess/ladders/BLITZ/'+black.id+'/history')).length,2)
+  const leagueRows=await request('/leagues/'+league.id+'/standings/BLITZ',white)
+  assert.ok(leagueRows.length===2 && leagueRows.every(r=>r.version===1))
+  assert.equal(await db.leagueHistory.count({where:{reportId:pending.id}}),2)
   const visitor=await player()
   await link(visitor,'visitor')
   const late=await waitForSync(visitor)

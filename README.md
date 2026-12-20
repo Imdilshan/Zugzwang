@@ -1,6 +1,6 @@
 # Zugzwang
 
-Zugzwang is a real-time chess platform. Join a time-control ladder, report a game for opponent confirmation or sync your rated Lichess games. Follow live rankings and track your Glicko-2 history.
+Zugzwang runs private chess leagues and global ladders. Join a time-control ladder, report a game for opponent confirmation or sync your rated Lichess games. Follow live rankings and track your Glicko-2 history.
 
 ```mermaid
 flowchart LR
@@ -12,7 +12,7 @@ flowchart LR
   Project --> Ranks["Redis sorted sets"]
   API -->|versioned reads| Ranks
   API -->|authoritative reads| DB
-  Project --> Rooms["Ladder rooms"]
+  Project --> Rooms["Public ladder and private league rooms"]
   Rooms -->|change notifications| Browser
   Jobs["BullMQ report expiry"] --> DB
 ```
@@ -31,7 +31,7 @@ Open [Zugzwang](http://localhost:4173) or [Swagger](http://localhost:3000/docs).
 
 ## Private leagues
 
-Open [Leagues](http://localhost:4173/#leagues), create a league and select **Create invite link**. Copy the link before leaving the page. You can replace it at any time. Anyone with the link can sign in and join for seven days. Removing a member revokes the active link. Ratings currently remain global.
+Open [Leagues](http://localhost:4173/#leagues), create a league and select **Create invite link**. Copy the link before leaving the page. You can replace it at any time. Anyone with the link can sign in and join for seven days. Removing a member revokes the active link. Open a league to follow live standings in each time control. Ratings start at 1500 independently of global ladders. Verified games count in each league both players belonged to at game finish.
 
 ## Verify
 
